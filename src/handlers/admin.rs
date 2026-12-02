@@ -410,3 +410,13 @@ pub async fn log_report_generation(
 
     Ok(())
 }
+
+/// Fails unless the request comes from an admin account.
+pub async fn require_admin(pool: &DbPool, req: &HttpRequest) -> Result<(), AppError> {
+    let user_id = jwt::extract_user_id(req)?;
+    let role: Option<(String,)> = sqlx::query_as("SELECT role FROM users WHERE id = ?").bind(user_id).fetch_optional(pool).await?;
+    match role {
+        Some((r,)) if r == "admin" => Ok(()),
+        _ => Err(AppError::Unauthorized("Admin access required".to_string())),
+    }
+}

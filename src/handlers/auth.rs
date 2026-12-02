@@ -478,13 +478,45 @@ pub async fn upload_profile_image(
     })
 }
 
+/// Cleans and checks a profile update: a display name of at most 60
+/// characters, a well-formed email no other account uses, and a picture that
+/// is empty, a generated avatar (`generated:<seed>`) or an uploaded image.
+async fn validate_profile_update(pool: &DbPool, user_id: i64, mut p: UpdateProfilePayload) -> Result<UpdateProfilePayload, AppError> {
+    if let Some(name) = p.username.as_mut() {
+        *name = name.trim().to_string();
+        if name.chars().count() > 60 {
+            return Err(AppError::BadRequest("The display name can be at most 60 characters".into()));
+        }
+    }
+    if let Some(email) = p.email.as_mut() {
+        *email = email.trim().to_lowercase();
+        let ok = email.len() <= 254 && email.split_once('@').is_some_and(|(local, domain)| !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.'));
+        if !ok || email.contains(char::is_whitespace) {
+            return Err(AppError::BadRequest("That email address doesn't look right".into()));
+        }
+        let taken: Option<(i64,)> = sqlx::query_as("SELECT id FROM users WHERE email = ? AND id != ?").bind(&*email).bind(user_id).fetch_optional(pool).await?;
+        if taken.is_some() {
+            return Err(AppError::BadRequest("That email is already used by another account".into()));
+        }
+    }
+    if let Some(picture) = p.profile_picture.as_deref() {
+        let generated = picture.strip_prefix("generated:").is_some_and(|seed| !seed.is_empty() && seed.len() <= 128);
+        let uploaded = picture.starts_with("/uploads/profiles/") && !picture.contains("..");
+        if !(picture.is_empty() || generated || uploaded) {
+            return Err(AppError::BadRequest("Upload a picture, or choose a generated avatar".into()));
+        }
+    }
+    Ok(p)
+}
+
 pub async fn update_profile(
     pool: &DbPool,
     req: &HttpRequest,
     payload: UpdateProfilePayload,
 ) -> Result<UserResponse, AppError> {
     let user_id = jwt::extract_user_id(req)?;
-    
+    let payload = validate_profile_update(pool, user_id, payload).await?;
+
     let mut query = String::from("UPDATE users SET updated_at = CURRENT_TIMESTAMP");
     let mut has_updates = false;
 

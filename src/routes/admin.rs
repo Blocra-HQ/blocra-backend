@@ -10,6 +10,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route("/users", web::get().to(get_all_users))
             .route("/users/{user_id}", web::get().to(get_user_activity))
             .route("/query-logs", web::get().to(get_query_logs))
+            .route("/feedback", web::get().to(get_feedback))
     );
 }
 
@@ -192,5 +193,20 @@ async fn get_query_logs(
             "success": false,
             "message": e.to_string()
         }))
+    }
+}
+
+#[derive(Deserialize)]
+struct FeedbackQuery {
+    limit: Option<i64>,
+}
+
+async fn get_feedback(pool: web::Data<DbPool>, req: HttpRequest, query: web::Query<FeedbackQuery>) -> impl Responder {
+    if let Err(e) = admin_handler::require_admin(&pool, &req).await {
+        return HttpResponse::Unauthorized().json(serde_json::json!({ "success": false, "message": e.to_string() }));
+    }
+    match crate::handlers::feedback::list_feedback(&pool, query.limit.unwrap_or(100)).await {
+        Ok(entries) => HttpResponse::Ok().json(serde_json::json!({ "success": true, "data": entries })),
+        Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({ "success": false, "message": e.to_string() })),
     }
 }
