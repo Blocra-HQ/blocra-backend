@@ -20,11 +20,12 @@ services:
       # Generated once by Render; keeps sessions valid across deploys.
       - key: JWT_SECRET
         generateValue: true
-      # Stellar secret seed (S...) BlocRA signs reports with. Keep it stable:
-      # changing it breaks verification of earlier reports.
+      # Stellar secret seed (S...) BlocRA signs reports with; make one with
+      # scripts/new-signing-key.py. Keep it stable and private: changing it
+      # breaks verification of earlier reports.
       - key: BLOCRA_SIGNING_SECRET
         sync: false
-      # Comma-separated frontend origins, e.g. https://blocra.app
+      # Comma-separated frontend origins, e.g. https://blocra.vercel.app
       - key: CORS_ORIGIN
         sync: false
       # At least 12 characters; enables /api/admin/login.
@@ -42,6 +43,13 @@ services:
         value: "24"
       - key: ANALYTICS_BLOCK_RETENTION_DAYS
         value: "90"
+      # Optional: your own Stellar RPC, tried before the public ones. The
+      # public endpoints sometimes miss a ledger's contract events.
+      - key: RPC_URL_STELLAR
+        sync: false
+      # Optional: your own Horizon (default: SDF's public Horizon).
+      - key: STELLAR_HORIZON_URL
+        sync: false
       # Optional AI analyst (gpt-oss through any OpenAI-compatible endpoint).
       - key: AI_BASE_URL
         sync: false

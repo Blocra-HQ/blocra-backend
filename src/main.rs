@@ -143,7 +143,8 @@ async fn main() -> std::io::Result<()> {
         } else {
             // Comma-separated list, e.g. https://blocra.app,https://www.blocra.app
             let mut cors = Cors::default();
-            for origin in cors_origin.split(',').map(str::trim).filter(|o| !o.is_empty()) {
+            // A pasted origin may end in "/"; browsers send it without one.
+            for origin in cors_origin.split(',').map(|o| o.trim().trim_end_matches('/')).filter(|o| !o.is_empty()) {
                 cors = cors.allowed_origin(origin);
             }
             cors
