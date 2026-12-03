@@ -346,6 +346,9 @@ Copy `.env.production` to `.env` and edit it, or set the variables in your host'
 | `RATE_LIMIT_MAX_REQUESTS` | `1000` | no | Requests allowed per client IP per window (`429` with `Retry-After` beyond it; `/api/health` is exempt) |
 | `RATE_LIMIT_WINDOW_SECS` | `900` | no | Rate-limit window in seconds |
 | `TRUST_PROXY` | unset | no | Set to `1` behind a reverse proxy (Render, nginx) so rate limits use the client IP from `X-Forwarded-For` |
+| `KEEP_ALIVE_URL` | `RENDER_EXTERNAL_URL` | no | Public URL the server pings so a free Render instance doesn't sleep (stopping the collector); Render sets `RENDER_EXTERNAL_URL` itself |
+| `KEEP_ALIVE_MINUTES` | `10` | no | Ping interval, 1 to 14 minutes |
+| `KEEP_ALIVE` | on when a URL is known | no | `false` turns the ping off |
 | `RUST_LOG` | none | no | Log level, e.g. `info` |
 
 ## Running locally
@@ -419,6 +422,16 @@ work: free services sleep after 15 minutes (stopping the ledger collector) and h
 
 The collector backfills 30 ledgers on first start and then stores every ledger; 7- and 30-day
 reports become complete once the service has run that long.
+
+### Render free plan
+
+The free plan works with two limits. It has no persistent disk, so collected data and accounts are
+wiped whenever the service restarts or redeploys. Free services also sleep after 15 minutes without
+visits; the server prevents that by requesting its own `/api/health` every 10 minutes through
+`RENDER_EXTERNAL_URL` (see `KEEP_ALIVE_*`). One always-on service fits the free plan's 750 monthly
+hours. Create it as a **Web Service** (Docker, Free instance) rather than from the Blueprint, which
+asks for the Starter plan and a disk, and add the same environment variables (`JWT_SECRET`,
+`BLOCRA_SIGNING_SECRET`, `CORS_ORIGIN`, `ADMIN_PASSWORD`, `TRUST_PROXY=1`, `STELLAR_NETWORK=mainnet`).
 
 ### Elsewhere
 

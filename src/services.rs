@@ -5,6 +5,7 @@ pub mod stellar;
 pub mod chains;
 pub mod analytics;
 pub mod collector;
+pub mod keep_alive;
 pub mod scval;
 pub mod reports;
 pub mod attestation;

@@ -117,6 +117,8 @@ async fn main() -> std::io::Result<()> {
     } else {
         log::warn!("ANALYTICS_COLLECT=false; Stellar ledgers are not collected");
     }
+    // Free Render instances sleep without visits; ping our own public URL.
+    services::keep_alive::spawn();
 
         // Profile images are written under ./uploads; serve it even before the first upload.
     if let Err(e) = std::fs::create_dir_all("./uploads/profiles") {
