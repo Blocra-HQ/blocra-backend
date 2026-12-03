@@ -90,13 +90,17 @@ pub async fn register(
     .await?;
 
     if existing.is_some() {
-        return Err(AppError::BadRequest("User already exists".to_string()));
+        return Err(AppError::BadRequest("An account with this email already exists. Sign in instead".to_string()));
     }
 
     // Hash password if provided
     let password_hash = if let Some(password) = payload.password {
-        if password.len() < 6 {
-            return Err(AppError::BadRequest("Password must be at least 6 characters".to_string()));
+        if password.chars().count() < 8 {
+            return Err(AppError::BadRequest("Password must be at least 8 characters".to_string()));
+        }
+        if password.len() > 72 {
+            // bcrypt only uses the first 72 bytes.
+            return Err(AppError::BadRequest("Password must be at most 72 characters".to_string()));
         }
         Some(hash(password, DEFAULT_COST)
             .map_err(|e| AppError::BadRequest(format!("Failed to hash password: {}", e)))?)
@@ -109,7 +113,7 @@ pub async fn register(
          RETURNING *"
     )
     .bind(&payload.email)
-    .bind(payload.username)
+    .bind(payload.username.map(|u| u.trim().chars().take(60).collect::<String>()).filter(|u| !u.is_empty()))
     .bind(password_hash)
     .fetch_one(pool)
     .await?;
@@ -259,8 +263,8 @@ pub async fn change_password(pool: &DbPool, req: &HttpRequest, payload: ChangePa
             return Err(AppError::Unauthorized("Current password is incorrect".to_string()));
         }
     }
-    if payload.new_password.len() < 6 {
-        return Err(AppError::BadRequest("Password must be at least 6 characters".to_string()));
+    if payload.new_password.chars().count() < 8 {
+        return Err(AppError::BadRequest("Password must be at least 8 characters".to_string()));
     }
     let new_hash = hash(&payload.new_password, DEFAULT_COST)
         .map_err(|e| AppError::BadRequest(format!("Failed to hash password: {}", e)))?;

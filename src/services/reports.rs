@@ -558,10 +558,58 @@ pub async fn top_subjects(store: &Analytics, kind: &str, period: &ReportPeriod, 
     .bind(limit.clamp(1, 100))
     .fetch_all(db)
     .await?;
+    let ids: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
+    let about = if kind == "contract" { describe_contracts(db, &ids).await } else { Default::default() };
     Ok(rows
         .into_iter()
-        .map(|(s, a, c, v)| json!({ "id": s, "label": label(&s, kind), "kind": kind, "active_accounts": a, "calls": c, "volume": v }))
+        .map(|(s, a, c, v)| {
+            let (asset, functions) = about.get(&s).cloned().unwrap_or_default();
+            // A Stellar Asset Contract is named by its asset; other contracts
+            // are described by the functions people call, never a guessed name.
+            let label = match &asset {
+                Some(code) => format!("{code} token contract"),
+                None => label(&s, kind),
+            };
+            json!({ "id": s, "label": label, "kind": kind, "active_accounts": a, "calls": c, "volume": v,
+                    "asset": asset, "functions": functions })
+        })
         .collect())
+}
+
+/// What is known about contracts from collected data: the asset of a
+/// Stellar Asset Contract (from its token events) and the most called
+/// functions (from recent operations). Missing data just leaves gaps.
+async fn describe_contracts(db: &sqlx::SqlitePool, ids: &[String]) -> std::collections::HashMap<String, (Option<String>, Vec<String>)> {
+    let mut out: std::collections::HashMap<String, (Option<String>, Vec<String>)> = Default::default();
+    if ids.is_empty() {
+        return out;
+    }
+    let marks = vec!["?"; ids.len()].join(",");
+    let assets_sql = format!("SELECT token, MAX(asset) FROM token_transfers WHERE asset IS NOT NULL AND token IN ({marks}) GROUP BY token");
+    let mut q = sqlx::query_as::<_, (String, Option<String>)>(&assets_sql);
+    for id in ids {
+        q = q.bind(id);
+    }
+    for (token, asset) in q.fetch_all(db).await.unwrap_or_default() {
+        // "USDC:GA5Z..." -> "USDC"; "native" -> "XLM".
+        let code = asset.map(|a| if a == "native" { "XLM".to_string() } else { a.split(':').next().unwrap_or(&a).to_string() });
+        out.entry(token).or_default().0 = code;
+    }
+    let fn_sql = format!(
+        "SELECT contract, function, COUNT(*) AS n FROM operations WHERE function IS NOT NULL AND contract IN ({marks})
+         GROUP BY contract, function ORDER BY contract, n DESC"
+    );
+    let mut q = sqlx::query_as::<_, (String, String, i64)>(&fn_sql);
+    for id in ids {
+        q = q.bind(id);
+    }
+    for (contract, function, _) in q.fetch_all(db).await.unwrap_or_default() {
+        let entry = out.entry(contract).or_default();
+        if entry.1.len() < 3 {
+            entry.1.push(function);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
