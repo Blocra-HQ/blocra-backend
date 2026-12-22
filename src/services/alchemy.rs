@@ -162,7 +162,7 @@ impl AlchemyService {
             }
             unique_hashes.insert(transfer.hash.clone());
 
-            let block_number = u64::from_str_radix(&transfer.block_num.trim_start_matches("0x"), 16)
+            let block_number = u64::from_str_radix(transfer.block_num.trim_start_matches("0x"), 16)
                 .unwrap_or(0);
 
             let timestamp = chrono::DateTime::parse_from_rfc3339(&transfer.metadata.block_timestamp)
@@ -185,6 +185,7 @@ impl AlchemyService {
     }
 
     /// Fetch asset transfers using Alchemy API
+    #[allow(clippy::too_many_arguments)]
     async fn fetch_asset_transfers(
         &self,
         _contract_address: &str,

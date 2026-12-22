@@ -30,6 +30,14 @@ fn looks_like_placeholder(s: &str) -> bool {
         .any(|w| lower.contains(w))
 }
 
+/// The signed-in user's id, from the session the session middleware
+/// resolved for this request (see `auth::session`).
+pub fn extract_user_id(req: &HttpRequest) -> Result<i64, AppError> {
+    crate::auth::session::current(req)
+        .map(|s| s.user_id)
+        .ok_or_else(|| AppError::Unauthorized("Please sign in".to_string()))
+}
+
 #[cfg(test)]
 mod secret_tests {
     use super::looks_like_placeholder;
@@ -40,12 +48,4 @@ mod secret_tests {
         assert!(looks_like_placeholder("your-super-secret-jwt-key-change-in-production"));
         assert!(!looks_like_placeholder("q8Jx2mV0rT9sLwP4nZb7cK1yHf6dGa3e"));
     }
-}
-
-/// The signed-in user's id, from the session the session middleware
-/// resolved for this request (see `auth::session`).
-pub fn extract_user_id(req: &HttpRequest) -> Result<i64, AppError> {
-    crate::auth::session::current(req)
-        .map(|s| s.user_id)
-        .ok_or_else(|| AppError::Unauthorized("Please sign in".to_string()))
 }

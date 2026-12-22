@@ -38,7 +38,8 @@ pub async fn get_current_user(pool: &DbPool, req: &HttpRequest) -> Result<UserRe
 }
 
 pub async fn identities(pool: &DbPool, user_id: i64) -> Result<Vec<Identity>, AppError> {
-    let rows: Vec<(String, String, Option<String>, Option<String>, i64)> = sqlx::query_as(
+    type Row = (String, String, Option<String>, Option<String>, i64);
+    let rows: Vec<Row> = sqlx::query_as(
         "SELECT provider, subject, email, display_name, created_at FROM user_identities WHERE user_id = ? ORDER BY created_at",
     )
     .bind(user_id)
@@ -189,20 +190,6 @@ pub fn image_extension(data: &[u8]) -> Option<&'static str> {
     }
 }
 
-#[cfg(test)]
-mod upload_tests {
-    use super::image_extension;
-
-    #[test]
-    fn detects_images_by_content() {
-        assert_eq!(image_extension(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("jpg"));
-        assert_eq!(image_extension(b"\x89PNG\r\n\x1a\nrest"), Some("png"));
-        assert_eq!(image_extension(b"RIFF\0\0\0\0WEBPVP8 "), Some("webp"));
-        assert_eq!(image_extension(b"<html><script>"), None);
-        assert_eq!(image_extension(b""), None);
-    }
-}
-
 pub async fn upload_profile_image(
     pool: &DbPool,
     req: &HttpRequest,
@@ -324,4 +311,18 @@ pub async fn update_profile(
     let user = q.fetch_one(pool).await?;
 
     Ok(user.into())
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use super::image_extension;
+
+    #[test]
+    fn detects_images_by_content() {
+        assert_eq!(image_extension(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("jpg"));
+        assert_eq!(image_extension(b"\x89PNG\r\n\x1a\nrest"), Some("png"));
+        assert_eq!(image_extension(b"RIFF\0\0\0\0WEBPVP8 "), Some("webp"));
+        assert_eq!(image_extension(b"<html><script>"), None);
+        assert_eq!(image_extension(b""), None);
+    }
 }

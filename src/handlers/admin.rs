@@ -102,7 +102,8 @@ pub async fn get_admin_dashboard(
     .await?;
 
     // Top users by activity
-    let top_users_data: Vec<(i64, Option<String>, Option<String>, i64, i64, i64)> = sqlx::query_as(
+    type TopUser = (i64, Option<String>, Option<String>, i64, i64, i64);
+    let top_users_data: Vec<TopUser> = sqlx::query_as(
         "SELECT 
             u.id,
             u.email,
@@ -350,66 +351,6 @@ pub async fn get_query_logs(
     Ok(logs)
 }
 
-// Log query execution (called by query handler)
-#[allow(dead_code)]
-pub async fn log_query_execution(
-    pool: &DbPool,
-    user_id: i64,
-    query_text: String,
-    query_type: Option<String>,
-    contract_address: Option<String>,
-    execution_time_ms: Option<i64>,
-    result_count: Option<i64>,
-    success: bool,
-    error_message: Option<String>,
-) -> Result<(), AppError> {
-    sqlx::query(
-        "INSERT INTO query_logs 
-         (user_id, query_text, query_type, contract_address, execution_time_ms, result_count, success, error_message)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    )
-    .bind(user_id)
-    .bind(query_text)
-    .bind(query_type)
-    .bind(contract_address)
-    .bind(execution_time_ms)
-    .bind(result_count)
-    .bind(success)
-    .bind(error_message)
-    .execute(pool)
-    .await?;
-
-    Ok(())
-}
-
-// Log report generation
-#[allow(dead_code)]
-pub async fn log_report_generation(
-    pool: &DbPool,
-    user_id: i64,
-    report_type: String,
-    report_name: Option<String>,
-    contract_addresses: Option<Vec<String>>,
-    parameters: Option<serde_json::Value>,
-) -> Result<(), AppError> {
-    let addresses_json = contract_addresses.map(|addrs| serde_json::to_string(&addrs).ok()).flatten();
-    let params_json = parameters.map(|p| serde_json::to_string(&p).ok()).flatten();
-
-    sqlx::query(
-        "INSERT INTO report_logs 
-         (user_id, report_type, report_name, contract_addresses, parameters)
-         VALUES (?, ?, ?, ?, ?)"
-    )
-    .bind(user_id)
-    .bind(report_type)
-    .bind(report_name)
-    .bind(addresses_json)
-    .bind(params_json)
-    .execute(pool)
-    .await?;
-
-    Ok(())
-}
 
 /// Fails unless the request comes from an admin account.
 pub async fn require_admin(pool: &DbPool, req: &HttpRequest) -> Result<(), AppError> {

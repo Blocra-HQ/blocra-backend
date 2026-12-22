@@ -18,10 +18,11 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 
 /// The AI costs money per call, so it is for signed-in people only (and
 /// rate-limited per IP in its own bucket).
-fn signed_in(req: &HttpRequest) -> Result<(), HttpResponse> {
+/// Returns the 401 response for anonymous requests.
+fn require_sign_in(req: &HttpRequest) -> Option<HttpResponse> {
     match crate::auth::session::current(req) {
-        Some(_) => Ok(()),
-        None => Err(HttpResponse::Unauthorized().json(json!({ "success": false, "message": "Sign in to use the AI analyst" }))),
+        Some(_) => None,
+        None => Some(HttpResponse::Unauthorized().json(json!({ "success": false, "message": "Sign in to use the AI analyst" }))),
     }
 }
 
@@ -52,7 +53,7 @@ struct ChatRequest {
 
 /// POST /api/ai/chat {messages: [{role, content}], context?}
 async fn chat(ai: web::Data<AiService>, req: HttpRequest, body: web::Json<ChatRequest>) -> impl Responder {
-    if let Err(r) = signed_in(&req) {
+    if let Some(r) = require_sign_in(&req) {
         return r;
     }
     let body = body.into_inner();
@@ -72,7 +73,7 @@ struct ReportRequest {
 
 /// POST /api/ai/report {contract_name, contract_address, chain, stats}
 async fn report(ai: web::Data<AiService>, req: HttpRequest, body: web::Json<ReportRequest>) -> impl Responder {
-    if let Err(r) = signed_in(&req) {
+    if let Some(r) = require_sign_in(&req) {
         return r;
     }
     match ai
@@ -91,7 +92,7 @@ struct SqlRequest {
 
 /// POST /api/ai/sql {question}
 async fn sql(ai: web::Data<AiService>, req: HttpRequest, body: web::Json<SqlRequest>) -> impl Responder {
-    if let Err(r) = signed_in(&req) {
+    if let Some(r) = require_sign_in(&req) {
         return r;
     }
     match ai.generate_sql(&body.question).await {

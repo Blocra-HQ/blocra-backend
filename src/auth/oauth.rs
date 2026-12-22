@@ -300,7 +300,8 @@ fn admin_emails() -> Vec<String> {
 /// Step 2: finish the sign-in. Returns the account and where to go next.
 pub async fn complete(pool: &DbPool, p: Provider, code: &str, state: &str) -> Result<Completed, AppError> {
     // Single use: the row is deleted as it is read.
-    let row: Option<(String, String, String, Option<i64>, Option<String>, i64)> = sqlx::query_as(
+    type StateRow = (String, String, String, Option<i64>, Option<String>, i64);
+    let row: Option<StateRow> = sqlx::query_as(
         "DELETE FROM oauth_states WHERE state = ? RETURNING provider, code_verifier, next_path, link_user_id, attribution, expires_at",
     )
     .bind(state)

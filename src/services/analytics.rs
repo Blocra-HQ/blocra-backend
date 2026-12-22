@@ -873,7 +873,7 @@ impl Analytics {
         Ok(activity_json(
             json!({ "from": since, "to": until, "days": span.days }),
             totals,
-            direct.into_iter().map(|(d, u, c, f)| (d, u, c, f)).collect(),
+            direct,
             reach,
             events,
             flows,
