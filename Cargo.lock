@@ -519,6 +519,7 @@ dependencies = [
  "google-oauth",
  "jsonwebtoken",
  "lettre",
+ "libsqlite3-sys",
  "log",
  "reqwest",
  "serde",

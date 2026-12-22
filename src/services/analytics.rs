@@ -1044,13 +1044,31 @@ impl Analytics {
     /// Runs one read-only SELECT (or WITH ... SELECT) and returns at most
     /// MAX_ROWS rows.
     pub async fn run_query(&self, sql: &str) -> Result<QueryResult, AppError> {
+        self.run_query_for(sql, QUERY_TIMEOUT).await
+    }
+
+    async fn run_query_for(&self, sql: &str, limit: Duration) -> Result<QueryResult, AppError> {
         let sql = validate_query(sql)?;
         let wrapped = format!("SELECT * FROM ({sql}\n) LIMIT {}", MAX_ROWS + 1);
         let started = Instant::now();
-        let rows = tokio::time::timeout(QUERY_TIMEOUT, sqlx::query(&wrapped).fetch_all(&self.ro))
-            .await
-            .map_err(|_| AppError::BadRequest(format!("Query took longer than {}s", QUERY_TIMEOUT.as_secs())))?
-            .map_err(|e| AppError::BadRequest(sql_error(&e)))?;
+        let mut conn = self.ro.acquire().await.map_err(|e| AppError::BadRequest(sql_error(&e)))?;
+        // The raw handle stays valid while we hold `conn`. On timeout SQLite
+        // is told to stop (sqlite3_interrupt is safe from any thread), and we
+        // wait for the query to unwind before the connection goes back to the
+        // pool, so a runaway query can't keep a worker busy.
+        let handle = conn.lock_handle().await.map_err(|e| AppError::BadRequest(sql_error(&e)))?.as_raw_handle().as_ptr() as usize;
+        let query = sqlx::query(&wrapped).fetch_all(&mut *conn);
+        tokio::pin!(query);
+        let rows = tokio::select! {
+            r = &mut query => r.map_err(|e| AppError::BadRequest(sql_error(&e)))?,
+            _ = tokio::time::sleep(limit) => {
+                // SAFETY: `handle` belongs to `conn`, which is alive and not
+                // yet returned to the pool.
+                unsafe { libsqlite3_sys::sqlite3_interrupt(handle as *mut libsqlite3_sys::sqlite3) };
+                let _ = query.await;
+                return Err(AppError::BadRequest(format!("Query took longer than {}s and was stopped", limit.as_secs_f32())));
+            }
+        };
         let elapsed_ms = started.elapsed().as_millis();
         let columns: Vec<String> = rows
             .first()
@@ -1375,6 +1393,22 @@ mod tests {
             .execute(&a.ro)
             .await;
         assert!(err.is_err());
+    }
+
+    #[tokio::test]
+    async fn runaway_queries_are_interrupted_and_the_pool_recovers() {
+        let (a, _dir) = store().await;
+        let started = Instant::now();
+        let err = a
+            .run_query_for("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT count(*) FROM n", Duration::from_millis(300))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("stopped"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(3), "interrupt took {:?}", started.elapsed());
+        // Every read-only connection still works afterwards.
+        for _ in 0..8 {
+            a.run_query("SELECT 1 AS one").await.unwrap();
+        }
     }
 
     #[tokio::test]
