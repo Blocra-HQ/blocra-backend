@@ -34,7 +34,7 @@ async fn main() -> std::io::Result<()> {
     // Log configuration for debugging
     log::info!("🚀 Starting BlocRA Backend");
     log::info!("📊 Configuration:");
-    log::info!("  - Database URL: {}", config.database_url);
+    // The database URL can hold credentials, so it is not logged.
     log::info!("  - Host: {}", config.host);
     log::info!("  - Port: {}", config.port);
     log::info!("  - CORS Origin: {}", config.cors_origin);
@@ -131,33 +131,34 @@ async fn main() -> std::io::Result<()> {
     log::info!("🚀 Starting HTTP server on {}:{}", host, port);
 
     HttpServer::new(move || {
-        let cors_origin = env::var("CORS_ORIGIN").unwrap_or_else(|_| "*".to_string());
-        
-        let cors = if cors_origin == "*" {
-            Cors::default()
-                .allow_any_origin()
-                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
-                .allowed_headers(vec![
-                    actix_web::http::header::CONTENT_TYPE,
-                    actix_web::http::header::AUTHORIZATION,
-                ])
-                .max_age(3600)
-        } else {
-            // Comma-separated list, e.g. https://blocra.app,https://www.blocra.app
-            let mut cors = Cors::default();
-            // A pasted origin may end in "/"; browsers send it without one.
-            for origin in cors_origin.split(',').map(|o| o.trim().trim_end_matches('/')).filter(|o| !o.is_empty()) {
-                cors = cors.allowed_origin(origin);
-            }
-            cors
-                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
-                .allowed_headers(vec![
-                    actix_web::http::header::CONTENT_TYPE,
-                    actix_web::http::header::AUTHORIZATION,
-                ])
-                .supports_credentials()
-                .max_age(3600)
-        };
+        // Only BlocRA's own origins (PUBLIC_URL plus CORS_ORIGIN, comma
+        // separated) may call the API from a browser. There is no "*".
+        let mut cors = Cors::default();
+        for origin in auth::session::allowed_origins() {
+            cors = cors.allowed_origin(&origin);
+        }
+        let cors = cors
+            .allowed_methods(vec!["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+            .allowed_headers(vec![
+                actix_web::http::header::CONTENT_TYPE,
+                actix_web::http::header::AUTHORIZATION,
+                actix_web::http::header::HeaderName::from_static(auth::session::CSRF_HEADER),
+            ])
+            .supports_credentials()
+            .max_age(3600);
+
+        // The API serves JSON only: nothing may frame it, run scripts from
+        // it or sniff its types.
+        let mut headers = actix_web::middleware::DefaultHeaders::new()
+            .add(("X-Content-Type-Options", "nosniff"))
+            .add(("X-Frame-Options", "DENY"))
+            .add(("Referrer-Policy", "strict-origin-when-cross-origin"))
+            .add(("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"))
+            .add(("Cross-Origin-Opener-Policy", "same-origin"))
+            .add(("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
+        if auth::session::secure_cookies() {
+            headers = headers.add(("Strict-Transport-Security", "max-age=31536000; includeSubDomains"));
+        }
 
         App::new()
             .app_data(web::Data::new(db_pool.clone()))
@@ -165,9 +166,13 @@ async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(alchemy_service.clone()))
             .app_data(web::Data::new(ai_service.clone()))
             .app_data(web::Data::new(analytics_store.clone()))
-            .wrap(cors)
-            .wrap(Logger::default())
+            // Innermost first: sessions + CSRF, then rate limits, then
+            // logging and headers; CORS outermost so even 403/429 carry it.
+            .wrap(auth::session::SessionMiddleware)
             .wrap(middleware::rate_limit::RateLimitMiddleware)
+            .wrap(Logger::default())
+            .wrap(headers)
+            .wrap(cors)
             // Serve uploaded files by exact path only; no directory listing.
             .service(actix_files::Files::new("/uploads", "./uploads"))
             .configure(routes::configure)

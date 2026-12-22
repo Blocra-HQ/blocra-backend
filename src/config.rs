@@ -36,7 +36,7 @@ impl Config {
                 .parse()
                 .unwrap_or(86400),
             cors_origin: env::var("CORS_ORIGIN")
-                .unwrap_or_else(|_| "*".to_string()),
+                .unwrap_or_else(|_| "(PUBLIC_URL only)".to_string()),
             google_client_id: env::var("GOOGLE_CLIENT_ID")
                 .unwrap_or_default(),
             google_client_secret: env::var("GOOGLE_CLIENT_SECRET")
