@@ -2,7 +2,7 @@ name: Backend
 
 on:
   push:
-    branches: [main]
+    branches: [main, full-orbit]
   pull_request:
     branches: [main]
 
@@ -13,15 +13,21 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   test:
-    name: Build and test
+    name: Lint, build and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: "1.96.0"
+          components: clippy
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -29,12 +35,54 @@ jobs:
             ~/.cargo/git
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
-      - run: cargo build --locked
-      - run: cargo test --locked
+      - name: Clippy (Stellar-only build)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Clippy (multichain build)
+        run: cargo clippy --locked --all-targets --features multichain -- -D warnings
+      - name: Test (Stellar-only build)
+        run: cargo test --locked
+      - name: Test (multichain build)
+        run: cargo test --locked --features multichain
+      - name: Sign-in end to end (mock OAuth)
+        run: |
+          cargo build --locked
+          python3 scripts/mock_oauth.py 9099 &
+          export DATABASE_URL="sqlite:$RUNNER_TEMP/e2e.db?mode=rwc"
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export PORT=5056 HOST=127.0.0.1 PUBLIC_URL=http://localhost:8080 CORS_ORIGIN=http://localhost:8080
+          export GOOGLE_CLIENT_ID=ci-google GOOGLE_CLIENT_SECRET=ci-google-secret
+          export GITHUB_CLIENT_ID=ci-github GITHUB_CLIENT_SECRET=ci-github-secret
+          export GOOGLE_AUTH_URL=http://127.0.0.1:9099/google/authorize GOOGLE_TOKEN_URL=http://127.0.0.1:9099/google/token GOOGLE_USERINFO_URL=http://127.0.0.1:9099/google/userinfo
+          export GITHUB_AUTH_URL=http://127.0.0.1:9099/github/authorize GITHUB_TOKEN_URL=http://127.0.0.1:9099/github/token GITHUB_API_URL=http://127.0.0.1:9099/github/api
+          export ANALYTICS_COLLECT=false RUST_LOG=warn
+          ./target/debug/blocra-backend &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:5056/api/health >/dev/null && break; sleep 1; done
+          python3 scripts/e2e_auth.py http://127.0.0.1:5056 http://localhost:8080
+
+  audit:
+    name: Supply chain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-audit
+      - name: cargo audit
+        run: cargo audit --deny warnings --ignore RUSTSEC-2026-0543 # chrono: unmaintained notice, no fix; see SECURITY.md
+      - name: gitleaks (working tree)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir . --redact --no-banner --exit-code 1
 
   docker:
     name: Docker image builds
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -t blocra-backend:ci .
