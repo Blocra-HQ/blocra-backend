@@ -415,7 +415,7 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn pool() -> DbPool {
-        std::env::set_var("JWT_SECRET", "test-secret-0123456789abcdef0123456789");
+        std::env::set_var("JWT_SECRET", "test-secret-0123456789abcdef0123456789"); // gitleaks:allow (test-only value)
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         crate::db::run_migrations(&pool).await.unwrap();
         pool

@@ -1429,7 +1429,7 @@ mod tests {
         let (a, _dir) = store().await;
         let router = crate::services::scval::address("AAAAEgAAAAHtzg5P6SASi0gXcoiUXbIyNil74ihUeLn00E5zwvYBPg==").unwrap();
         let pool = "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA";
-        let token = "CDL74RF5BLYR2YBLCCI7F5FB6TPSCLKEJUBSD2RSVWZ4YHF3VMFAIGWA";
+        let token = "CDL74RF5BLYR2YBLCCI7F5FB6TPSCLKEJUBSD2RSVWZ4YHF3VMFAIGWA"; // gitleaks:allow (public contract id)
         let user = "GBQ6QIHVDHFSY4CDORDELIZXRUWF72FTCRNOXUFPH7YOO3PFFMXLAVUN";
         let ts = now();
         let tx = |hash: &str| HorizonTransaction {
