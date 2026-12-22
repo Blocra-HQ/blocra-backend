@@ -150,6 +150,18 @@ def main():
     status, _, _ = call("GET", f"{API}/api/auth/me", cookies=cookies)
     check("revoked session no longer works", status == 401, status)
 
+    # Admin: only people whose verified email is in ADMIN_EMAILS (CI and the
+    # local run use admin-e2e@example.com).
+    _, _, jar4, _, _ = sign_in("github", "/app/admin", {"as_sub": str(int(RUN, 16) * 10 + 3), "as_email": "admin-e2e@example.com"})
+    admin = {session_name: jar4[session_name]}
+    status, _, body = call("GET", f"{API}/api/admin/signups", cookies=admin)
+    check("admin sees sign-up sources", status == 200 and body["data"]["total_users"] >= 3, (status, body))
+    check("sign-up question answers are counted", any(r["value"] == "Friend" for r in body["data"]["heard_about"]), body["data"]["heard_about"])
+    status, _, _ = call("GET", f"{API}/api/admin/signups", cookies=other)
+    check("non-admin gets 403 from admin endpoints", status == 403, status)
+    status, _, _ = call("GET", f"{API}/api/admin/signups")
+    check("anonymous gets 401 from admin endpoints", status == 401, status)
+
     status, _, _ = call("POST", f"{API}/api/auth/login", body={"email": "a@b.co", "password": "x"})
     check("password login is gone", status == 404, status)
     status, _, _ = call("POST", f"{API}/api/admin/login", body={"password": "x"})

@@ -54,7 +54,7 @@ jobs:
           export GITHUB_CLIENT_ID=ci-github GITHUB_CLIENT_SECRET=ci-github-secret
           export GOOGLE_AUTH_URL=http://127.0.0.1:9099/google/authorize GOOGLE_TOKEN_URL=http://127.0.0.1:9099/google/token GOOGLE_USERINFO_URL=http://127.0.0.1:9099/google/userinfo
           export GITHUB_AUTH_URL=http://127.0.0.1:9099/github/authorize GITHUB_TOKEN_URL=http://127.0.0.1:9099/github/token GITHUB_API_URL=http://127.0.0.1:9099/github/api
-          export ANALYTICS_COLLECT=false RUST_LOG=warn
+          export ANALYTICS_COLLECT=false RUST_LOG=warn ADMIN_EMAILS=admin-e2e@example.com
           ./target/debug/blocra-backend &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5056/api/health >/dev/null && break; sleep 1; done
           python3 scripts/e2e_auth.py http://127.0.0.1:5056 http://localhost:8080
@@ -76,7 +76,7 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" dir . --redact --no-banner --exit-code 1
+          "$RUNNER_TEMP/gitleaks" dir . --redact --no-banner --exit-code 1 -v
 
   docker:
     name: Docker image builds

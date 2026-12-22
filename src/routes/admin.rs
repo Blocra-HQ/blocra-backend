@@ -10,6 +10,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route("/users/{user_id}", web::get().to(get_user_activity))
             .route("/query-logs", web::get().to(get_query_logs))
             .route("/feedback", web::get().to(get_feedback))
+            .route("/signups", web::get().to(get_signups))
     );
 }
 
@@ -101,5 +102,14 @@ async fn get_feedback(pool: web::Data<DbPool>, req: HttpRequest, query: web::Que
     match crate::handlers::feedback::list_feedback(&pool, query.limit.unwrap_or(100)).await {
         Ok(entries) => HttpResponse::Ok().json(serde_json::json!({ "success": true, "data": entries })),
         Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({ "success": false, "message": e.to_string() })),
+    }
+}
+
+/// GET /api/admin/signups: where sign-ups come from.
+async fn get_signups(pool: web::Data<DbPool>, req: HttpRequest) -> HttpResponse {
+    use actix_web::ResponseError;
+    match admin_handler::signup_sources(&pool, &req).await {
+        Ok(data) => HttpResponse::Ok().json(serde_json::json!({ "success": true, "data": data })),
+        Err(e) => e.error_response(),
     }
 }

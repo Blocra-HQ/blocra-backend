@@ -358,6 +358,67 @@ pub async fn require_admin(pool: &DbPool, req: &HttpRequest) -> Result<(), AppEr
     let role: Option<(String,)> = sqlx::query_as("SELECT role FROM users WHERE id = ?").bind(user_id).fetch_optional(pool).await?;
     match role {
         Some((r,)) if r == "admin" => Ok(()),
-        _ => Err(AppError::Unauthorized("Admin access required".to_string())),
+        _ => Err(AppError::Forbidden("Admin access required".to_string())),
     }
+}
+
+/// One row of a "where sign-ups come from" breakdown.
+#[derive(Debug, Serialize)]
+pub struct SourceCount {
+    pub value: String,
+    pub users: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SignupSources {
+    pub total_users: i64,
+    pub last_30_days: i64,
+    pub answered: i64,
+    pub heard_about: Vec<SourceCount>,
+    pub utm_source: Vec<SourceCount>,
+    pub utm_campaign: Vec<SourceCount>,
+    pub referrer: Vec<SourceCount>,
+    pub landing_path: Vec<SourceCount>,
+    /// Sign-ups per day for the last 30 days (days with none are omitted).
+    pub daily: Vec<SourceCount>,
+}
+
+/// Answers to "How did you hear about BlocRA?" and the first-touch referrer
+/// and utm values captured at sign-up, for the admin page.
+pub async fn signup_sources(pool: &DbPool, req: &HttpRequest) -> Result<SignupSources, AppError> {
+    require_admin(pool, req).await?;
+    async fn top(pool: &DbPool, column: &'static str) -> Result<Vec<SourceCount>, AppError> {
+        // `column` is one of the constant names below, never user input.
+        let rows: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {column}, COUNT(*) AS n FROM users WHERE {column} IS NOT NULL AND {column} != ''
+             GROUP BY {column} ORDER BY n DESC, {column} LIMIT 12"
+        )))
+        .fetch_all(pool)
+        .await?;
+        Ok(rows.into_iter().map(|(value, users)| SourceCount { value, users }).collect())
+    }
+    let (total_users, last_30_days, answered): (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*),
+                COALESCE(SUM(created_at >= datetime('now', '-30 days')), 0),
+                COALESCE(SUM(heard_about IS NOT NULL), 0)
+         FROM users",
+    )
+    .fetch_one(pool)
+    .await?;
+    let daily: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT date(created_at) AS d, COUNT(*) FROM users WHERE created_at >= datetime('now', '-30 days') GROUP BY d ORDER BY d",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(SignupSources {
+        total_users,
+        last_30_days,
+        answered,
+        heard_about: top(pool, "heard_about").await?,
+        utm_source: top(pool, "utm_source").await?,
+        utm_campaign: top(pool, "utm_campaign").await?,
+        referrer: top(pool, "referrer").await?,
+        landing_path: top(pool, "landing_path").await?,
+        daily: daily.into_iter().map(|(value, users)| SourceCount { value, users }).collect(),
+    })
 }
