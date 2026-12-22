@@ -16,7 +16,7 @@ use std::future::{ready, Ready};
 use std::rc::Rc;
 
 use actix_web::body::EitherBody;
-use actix_web::cookie::{time::Duration as CookieDuration, Cookie, SameSite};
+use actix_web::cookie_0_18::{time::Duration as CookieDuration, Cookie, SameSite};
 use actix_web::dev::{forward_ready, Service, ServiceRequest, ServiceResponse, Transform};
 use actix_web::http::Method;
 use actix_web::{web, Error, HttpMessage, HttpRequest, HttpResponse, HttpResponseBuilder};
@@ -137,32 +137,32 @@ pub async fn revoke(pool: &DbPool, session_id: &str) -> Result<(), AppError> {
 pub fn set_cookies(res: &mut HttpResponseBuilder, token: &str, csrf: &str) {
     let secure = secure_cookies();
     let max_age = CookieDuration::days(SESSION_DAYS);
-    res.cookie(
-        Cookie::build(session_cookie_name(), token.to_string())
+    res.cookie_0_18(
+        Cookie::build((session_cookie_name(), token.to_string()))
             .path("/")
             .http_only(true)
             .secure(secure)
             .same_site(SameSite::Lax)
             .max_age(max_age)
-            .finish(),
+            .build(),
     );
     // Readable by the page (same origin) so it can send X-CSRF-Token.
-    res.cookie(
-        Cookie::build(CSRF_COOKIE, csrf.to_string())
+    res.cookie_0_18(
+        Cookie::build((CSRF_COOKIE, csrf.to_string()))
             .path("/")
             .http_only(false)
             .secure(secure)
             .same_site(SameSite::Strict)
             .max_age(max_age)
-            .finish(),
+            .build(),
     );
 }
 
 pub fn clear_cookies(res: &mut HttpResponseBuilder) {
     for (name, http_only) in [(session_cookie_name(), true), (CSRF_COOKIE, false)] {
-        let mut c = Cookie::build(name, "").path("/").http_only(http_only).secure(secure_cookies()).finish();
+        let mut c = Cookie::build((name, "")).path("/").http_only(http_only).secure(secure_cookies()).build();
         c.make_removal();
-        res.cookie(c);
+        res.cookie_0_18(c);
     }
 }
 
@@ -257,7 +257,7 @@ where
                 }
             }
 
-            let token = req.cookie(session_cookie_name()).map(|c| c.value().to_string());
+            let token = req.cookie_0_18(session_cookie_name()).map(|c| c.value().to_string());
             if let (Some(token), Some(pool)) = (token, req.app_data::<web::Data<DbPool>>().cloned()) {
                 if let Some(user) = lookup(&pool, &token).await {
                     if unsafe_method {

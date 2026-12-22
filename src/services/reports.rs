@@ -76,11 +76,11 @@ fn exclusion(relayers: &[String]) -> String {
 
 async fn totals(db: &SqlitePool, subject: &str, p: Period<'_>, excl: &str) -> Result<Totals, sqlx::Error> {
     type TotalsRow = (i64, Option<i64>, Option<i64>, Option<f64>, Option<i64>, Option<i64>, i64);
-    let (active, calls, failed, volume, self_calls, relayed_calls, smart_wallets): TotalsRow = sqlx::query_as(&format!(
+    let (active, calls, failed, volume, self_calls, relayed_calls, smart_wallets): TotalsRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(DISTINCT account), SUM(calls), SUM(failed), SUM(volume), SUM(self_calls), SUM(relayed_calls),
                 COUNT(DISTINCT CASE WHEN account LIKE 'C%' THEN account END)
          FROM activity_daily WHERE subject = ? AND day BETWEEN ? AND ?{excl}",
-    ))
+    )))
     .bind(subject)
     .bind(p.from)
     .bind(p.to)
@@ -214,11 +214,11 @@ pub async fn traction_report(
         (None, 0)
     } else {
         let list: Vec<String> = relayers.iter().map(|r| format!("'{r}'")).collect();
-        sqlx::query_as(&format!(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT SUM(calls), COUNT(DISTINCT account) FROM activity_daily
              WHERE subject = ? AND day BETWEEN ? AND ? AND account IN ({})",
             list.join(", ")
-        ))
+        )))
         .bind(&subject)
         .bind(period.from)
         .bind(period.to)
@@ -227,10 +227,10 @@ pub async fn traction_report(
     };
 
     // New accounts: first seen (in all collected data) during the period.
-    let new_accounts: i64 = sqlx::query_scalar(&format!(
+    let new_accounts: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM (SELECT account, MIN(day) AS first FROM activity_daily WHERE subject = ?{excl} GROUP BY account)
          WHERE first BETWEEN ? AND ?",
-    ))
+    )))
     .bind(&subject)
     .bind(period.from)
     .bind(period.to)
@@ -240,12 +240,12 @@ pub async fn traction_report(
 
     // Returning: active in both periods.
     let returning: i64 = if has_previous {
-        sqlx::query_scalar(&format!(
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT COUNT(*) FROM (
                SELECT account FROM activity_daily WHERE subject = ? AND day BETWEEN ? AND ?{excl}
                INTERSECT
                SELECT account FROM activity_daily WHERE subject = ? AND day BETWEEN ? AND ?{excl})",
-        ))
+        )))
         .bind(&subject)
         .bind(period.from)
         .bind(period.to)
@@ -259,10 +259,10 @@ pub async fn traction_report(
     };
 
     // Daily series.
-    let daily_rows: Vec<(String, i64, i64, i64, f64)> = sqlx::query_as(&format!(
+    let daily_rows: Vec<(String, i64, i64, i64, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT day, COUNT(DISTINCT account), SUM(calls), SUM(failed), SUM(volume)
          FROM activity_daily WHERE subject = ? AND day BETWEEN ? AND ?{excl} GROUP BY day ORDER BY day",
-    ))
+    )))
     .bind(&subject)
     .bind(period.from)
     .bind(period.to)
@@ -274,10 +274,10 @@ pub async fn traction_report(
         .collect();
 
     // Concentration: who generates the activity.
-    let per_account: Vec<(String, i64, i64)> = sqlx::query_as(&format!(
+    let per_account: Vec<(String, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT account, SUM(calls) AS c, MAX(calls) AS peak FROM activity_daily
          WHERE subject = ? AND day BETWEEN ? AND ?{excl} GROUP BY account ORDER BY c DESC",
-    ))
+    )))
     .bind(&subject)
     .bind(period.from)
     .bind(period.to)
@@ -586,7 +586,7 @@ async fn describe_contracts(db: &sqlx::SqlitePool, ids: &[String]) -> std::colle
     }
     let marks = vec!["?"; ids.len()].join(",");
     let assets_sql = format!("SELECT token, MAX(asset) FROM token_transfers WHERE asset IS NOT NULL AND token IN ({marks}) GROUP BY token");
-    let mut q = sqlx::query_as::<_, (String, Option<String>)>(&assets_sql);
+    let mut q = sqlx::query_as::<_, (String, Option<String>)>(sqlx::AssertSqlSafe(assets_sql.as_str()));
     for id in ids {
         q = q.bind(id);
     }
@@ -599,7 +599,7 @@ async fn describe_contracts(db: &sqlx::SqlitePool, ids: &[String]) -> std::colle
         "SELECT contract, function, COUNT(*) AS n FROM operations WHERE function IS NOT NULL AND contract IN ({marks})
          GROUP BY contract, function ORDER BY contract, n DESC"
     );
-    let mut q = sqlx::query_as::<_, (String, String, i64)>(&fn_sql);
+    let mut q = sqlx::query_as::<_, (String, String, i64)>(sqlx::AssertSqlSafe(fn_sql.as_str()));
     for id in ids {
         q = q.bind(id);
     }

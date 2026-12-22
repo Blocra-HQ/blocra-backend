@@ -5,40 +5,31 @@ edition = "2021"
 
 [dependencies]
 # Web framework
-actix-web = "4.9"
+# No http2 (we serve HTTP/1.1 behind the host's proxy), no compression,
+# cookie 0.18 for the session cookies.
+actix-web = { version = "4.24", default-features = false, features = ["macros", "cookies-0_18", "unicode", "compat"] }
 actix-cors = "0.7"
-actix-files = "0.6"
+actix-files = "0.7"
 actix-rt = "2.10"
 actix-multipart = "0.7"
 
-# WebSocket support
-actix-ws = "0.3"
 tokio = { version = "1.42", features = ["full"] }
 
 # Database
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "sqlite", "migrate", "chrono", "uuid"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "macros", "chrono", "uuid"] }
 # Same version sqlx links; used only for sqlite3_interrupt on slow queries.
-libsqlite3-sys = "0.30"
+libsqlite3-sys = "0.39"
 
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# Authentication
-jsonwebtoken = "9.3"
-bcrypt = "0.16"
-google-oauth = "1.0"
-
 # Utilities
-dotenv = "0.15"
+dotenvy = "0.15"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 env_logger = "0.11"
 log = "0.4"
-
-# Security
-actix-governor = "0.6"
-validator = { version = "0.18", features = ["derive"] }
 
 # Stellar wallet sign-in (Ed25519 signature checks)
 ed25519-dalek = "3"
@@ -58,12 +49,8 @@ thiserror = "2.0"
 futures = "0.3"
 futures-util = "0.3"
 
-# Email (optional)
-lettre = { version = "0.11", optional = true }
-
 [features]
 default = []
-email = ["lettre"]
 # Chains other than Stellar (Starknet, EVM, Solana, CometBFT) and the
 # Alchemy transaction fetcher. Off by default: BlocRA ships Stellar-only.
 multichain = []

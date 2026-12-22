@@ -412,12 +412,12 @@ impl Analytics {
         sqlx::raw_sql(SCHEMA).execute(&rw).await?;
         // Columns added after the first release; ignore "duplicate column".
         for col in ["contract TEXT", "function TEXT", "asset TEXT", "amount REAL", "destination TEXT", "user_account TEXT", "relayed INTEGER", "args TEXT"] {
-            let _ = sqlx::query(&format!("ALTER TABLE operations ADD COLUMN {col}")).execute(&rw).await;
+            let _ = sqlx::query(sqlx::AssertSqlSafe(format!("ALTER TABLE operations ADD COLUMN {col}"))).execute(&rw).await;
         }
         let _ = sqlx::query("ALTER TABLE activity_daily ADD COLUMN self_calls INTEGER NOT NULL DEFAULT 0").execute(&rw).await;
         let _ = sqlx::query("ALTER TABLE activity_daily ADD COLUMN relayed_calls INTEGER NOT NULL DEFAULT 0").execute(&rw).await;
         for col in ["first_ledger INTEGER", "last_ledger INTEGER", "first_ts INTEGER", "last_ts INTEGER", "event_ledgers INTEGER NOT NULL DEFAULT 0"] {
-            let _ = sqlx::query(&format!("ALTER TABLE collected_days ADD COLUMN {col}")).execute(&rw).await;
+            let _ = sqlx::query(sqlx::AssertSqlSafe(format!("ALTER TABLE collected_days ADD COLUMN {col}"))).execute(&rw).await;
         }
         let _ = sqlx::query("ALTER TABLE blocks ADD COLUMN events_collected INTEGER NOT NULL DEFAULT 0").execute(&rw).await;
         sqlx::raw_sql("CREATE INDEX IF NOT EXISTS operations_by_contract ON operations (contract)")
@@ -910,18 +910,18 @@ impl Analytics {
                 SELECT tx_hash, account, MIN(ts) AS ts, MAX(direct) AS direct FROM touched
                 WHERE account IS NOT NULL GROUP BY tx_hash, account
             )";
-        let reach: Vec<(i64, i64, i64, i64, i64)> = sqlx::query_as(&format!(
+        let reach: Vec<(i64, i64, i64, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "{TOUCHED} SELECT ts - (ts % 3600) AS h, COUNT(DISTINCT account), COUNT(DISTINCT CASE WHEN direct = 1 THEN account END),
                     COUNT(*), SUM(direct) FROM per_tx GROUP BY h ORDER BY h"
-        ))
+        )))
         .bind(contract)
         .bind(from)
         .bind(to)
         .fetch_all(&self.rw)
         .await?;
-        let totals: (i64, i64) = sqlx::query_as(&format!(
+        let totals: (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "{TOUCHED} SELECT COUNT(DISTINCT account), COUNT(DISTINCT CASE WHEN direct = 1 THEN account END) FROM per_tx"
-        ))
+        )))
         .bind(contract)
         .bind(from)
         .bind(to)
@@ -1057,7 +1057,7 @@ impl Analytics {
         // wait for the query to unwind before the connection goes back to the
         // pool, so a runaway query can't keep a worker busy.
         let handle = conn.lock_handle().await.map_err(|e| AppError::BadRequest(sql_error(&e)))?.as_raw_handle().as_ptr() as usize;
-        let query = sqlx::query(&wrapped).fetch_all(&mut *conn);
+        let query = sqlx::query(sqlx::AssertSqlSafe(wrapped.as_str())).fetch_all(&mut *conn);
         tokio::pin!(query);
         let rows = tokio::select! {
             r = &mut query => r.map_err(|e| AppError::BadRequest(sql_error(&e)))?,

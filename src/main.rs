@@ -11,7 +11,7 @@ mod auth;
 
 use actix_web::{web, App, HttpServer, middleware::Logger};
 use actix_cors::Cors;
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use std::env;
 #[cfg(feature = "multichain")]
 use services::alchemy::AlchemyService;

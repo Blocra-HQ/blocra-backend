@@ -143,7 +143,7 @@ pub async fn delete_account(pool: &DbPool, req: &HttpRequest) -> Result<(), AppE
         .await?;
     // Constant table names only.
     for table in ["dashboards", "widget_preferences", "activity_logs", "query_logs", "report_logs", "feedback", "sessions", "user_identities"] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE user_id = ?")).bind(user_id).execute(&mut *tx).await?;
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE user_id = ?"))).bind(user_id).execute(&mut *tx).await?;
     }
     if let Some(wallet) = &user.wallet_address {
         sqlx::query("DELETE FROM wallet_challenges WHERE account = ?").bind(wallet).execute(&mut *tx).await?;
@@ -310,7 +310,7 @@ pub async fn update_profile(
 
     query.push_str(" WHERE id = ? RETURNING *");
 
-    let mut q = sqlx::query_as::<_, User>(&query);
+    let mut q = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(query.as_str()));
     
     if let Some(username) = payload.username {
         q = q.bind(username);
