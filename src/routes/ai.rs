@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse, Responder};
+use actix_web::{web, HttpRequest, HttpResponse, Responder};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -14,6 +14,15 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route("/report", web::post().to(report))
             .route("/sql", web::post().to(sql)),
     );
+}
+
+/// The AI costs money per call, so it is for signed-in people only (and
+/// rate-limited per IP in its own bucket).
+fn signed_in(req: &HttpRequest) -> Result<(), HttpResponse> {
+    match crate::auth::session::current(req) {
+        Some(_) => Ok(()),
+        None => Err(HttpResponse::Unauthorized().json(json!({ "success": false, "message": "Sign in to use the AI analyst" }))),
+    }
 }
 
 fn error(e: AiError) -> HttpResponse {
@@ -42,7 +51,10 @@ struct ChatRequest {
 }
 
 /// POST /api/ai/chat {messages: [{role, content}], context?}
-async fn chat(ai: web::Data<AiService>, body: web::Json<ChatRequest>) -> impl Responder {
+async fn chat(ai: web::Data<AiService>, req: HttpRequest, body: web::Json<ChatRequest>) -> impl Responder {
+    if let Err(r) = signed_in(&req) {
+        return r;
+    }
     let body = body.into_inner();
     match ai.chat(body.messages, body.context).await {
         Ok(reply) => HttpResponse::Ok().json(json!({ "reply": reply, "model": ai.model() })),
@@ -59,7 +71,10 @@ struct ReportRequest {
 }
 
 /// POST /api/ai/report {contract_name, contract_address, chain, stats}
-async fn report(ai: web::Data<AiService>, body: web::Json<ReportRequest>) -> impl Responder {
+async fn report(ai: web::Data<AiService>, req: HttpRequest, body: web::Json<ReportRequest>) -> impl Responder {
+    if let Err(r) = signed_in(&req) {
+        return r;
+    }
     match ai
         .contract_report(&body.contract_name, &body.contract_address, &body.chain, &body.stats)
         .await
@@ -75,7 +90,10 @@ struct SqlRequest {
 }
 
 /// POST /api/ai/sql {question}
-async fn sql(ai: web::Data<AiService>, body: web::Json<SqlRequest>) -> impl Responder {
+async fn sql(ai: web::Data<AiService>, req: HttpRequest, body: web::Json<SqlRequest>) -> impl Responder {
+    if let Err(r) = signed_in(&req) {
+        return r;
+    }
     match ai.generate_sql(&body.question).await {
         Ok(sql) => HttpResponse::Ok().json(json!({ "sql": sql, "model": ai.model() })),
         Err(e) => error(e),
