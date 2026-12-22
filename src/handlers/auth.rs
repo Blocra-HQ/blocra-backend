@@ -148,8 +148,10 @@ pub async fn login(
             return Err(AppError::Unauthorized("Invalid credentials".to_string()));
         }
     } else {
-        // Allow login without password for OAuth-only accounts
-        log::warn!("User {} has no password set, allowing login", user.id);
+        // Accounts made with Google or a Stellar wallet have no password:
+        // they must sign in that way. Accepting any password here would let
+        // anyone who knows the email take over the account.
+        return Err(AppError::Unauthorized("Invalid credentials".to_string()));
     }
 
     let token = jwt::create_token(user.id)?;
@@ -408,6 +410,49 @@ pub fn image_extension(data: &[u8]) -> Option<&'static str> {
         Some("webp")
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod login_tests {
+    use super::*;
+
+    async fn pool() -> DbPool {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        crate::db::run_migrations(&pool).await.unwrap();
+        pool
+    }
+
+    fn creds(email: &str, password: &str) -> LoginPayload {
+        serde_json::from_value(serde_json::json!({ "email": email, "password": password })).unwrap()
+    }
+
+    #[actix_rt::test]
+    async fn accounts_without_a_password_cannot_sign_in_with_one() {
+        std::env::set_var("JWT_SECRET", "test-secret-0123456789abcdef0123456789");
+        let pool = pool().await;
+        // As made by Google or wallet sign-in, or by the old admin login.
+        sqlx::query("INSERT INTO users (email, username, password_hash, role) VALUES ('nopass@example.test', 'n', NULL, 'admin')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        for guess in ["", "anything", "wrong-password"] {
+            assert!(login(&pool, creds("nopass@example.test", guess)).await.is_err(), "password {guess:?} was accepted");
+        }
+    }
+
+    #[actix_rt::test]
+    async fn password_accounts_need_the_right_password() {
+        std::env::set_var("JWT_SECRET", "test-secret-0123456789abcdef0123456789");
+        let pool = pool().await;
+        let hashed = bcrypt::hash("correct horse battery", 4).unwrap();
+        sqlx::query("INSERT INTO users (email, username, password_hash, role) VALUES ('pw@example.test', 'p', ?, 'user')")
+            .bind(hashed)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(login(&pool, creds("pw@example.test", "wrong")).await.is_err());
+        assert!(login(&pool, creds("pw@example.test", "correct horse battery")).await.is_ok());
     }
 }
 

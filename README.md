@@ -311,7 +311,7 @@ AI examples:
 
 ## Configuration
 
-Copy `.env.production` to `.env` and edit it, or set the variables in your host's dashboard.
+Copy `.env.example` to `.env` and edit it, or set the variables in your host's dashboard.
 
 | Variable | Default | Required | Purpose |
 |----------|---------|----------|---------|
