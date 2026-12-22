@@ -18,9 +18,12 @@ use std::time::Duration;
 const REGISTRY_JSON: &str = include_str!("../config/chains.json");
 
 /// Default per-request timeout; large responses (Solana blocks) pass their own.
+#[cfg(feature = "multichain")]
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Deserialize)]
+// Stellar-only builds read just the RPC list.
+#[cfg_attr(not(feature = "multichain"), allow(dead_code))]
 pub struct ChainInfo {
     pub name: String,
     /// `evm`, `solana`, `cometbft`, `stellar` or `starknet`.
@@ -34,6 +37,34 @@ pub struct ChainInfo {
 pub fn registry() -> &'static BTreeMap<String, ChainInfo> {
     static REGISTRY: OnceLock<BTreeMap<String, ChainInfo>> = OnceLock::new();
     REGISTRY.get_or_init(|| serde_json::from_str(REGISTRY_JSON).expect("src/config/chains.json is valid"))
+}
+
+/// Chains this deployment serves: ENABLED_CHAINS (comma separated, default
+/// `stellar`). Builds without the `multichain` feature serve Stellar only,
+/// whatever the variable says.
+pub fn enabled_chains() -> Vec<String> {
+    parse_enabled(std::env::var("ENABLED_CHAINS").ok().as_deref(), cfg!(feature = "multichain"))
+}
+
+pub fn is_enabled(id: &str) -> bool {
+    enabled_chains().iter().any(|c| c == id)
+}
+
+fn parse_enabled(var: Option<&str>, multichain: bool) -> Vec<String> {
+    if !multichain {
+        return vec!["stellar".to_string()];
+    }
+    let mut list: Vec<String> = var
+        .unwrap_or("stellar")
+        .split(',')
+        .map(|c| c.trim().to_lowercase())
+        .filter(|c| !c.is_empty() && (c == "stellar" || c == "starknet" || registry().contains_key(c)))
+        .collect();
+    list.dedup();
+    if list.is_empty() {
+        list.push("stellar".to_string());
+    }
+    list
 }
 
 pub fn chain(id: &str) -> Option<&'static ChainInfo> {
@@ -153,7 +184,15 @@ fn host(url: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{chain, registry};
+    use super::{chain, parse_enabled, registry};
+
+    #[test]
+    fn stellar_only_unless_built_and_configured_for_more() {
+        assert_eq!(parse_enabled(Some("stellar,ethereum"), false), vec!["stellar"]);
+        assert_eq!(parse_enabled(None, true), vec!["stellar"]);
+        assert_eq!(parse_enabled(Some("stellar, Ethereum ,nope"), true), vec!["stellar", "ethereum"]);
+        assert_eq!(parse_enabled(Some(""), true), vec!["stellar"]);
+    }
 
     #[test]
     fn registry_parses_and_covers_every_type() {

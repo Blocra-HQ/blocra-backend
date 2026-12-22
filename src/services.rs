@@ -1,4 +1,6 @@
+#[cfg(feature = "multichain")]
 pub mod starknet;
+#[cfg(feature = "multichain")]
 pub mod alchemy;
 pub mod ai;
 pub mod stellar;

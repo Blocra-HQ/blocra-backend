@@ -13,6 +13,7 @@ use actix_web::{web, App, HttpServer, middleware::Logger};
 use actix_cors::Cors;
 use dotenv::dotenv;
 use std::env;
+#[cfg(feature = "multichain")]
 use services::alchemy::AlchemyService;
 use services::ai::AiService;
 
@@ -76,15 +77,19 @@ async fn main() -> std::io::Result<()> {
 
     log::info!("✅ Database ready");
     
-    // Initialize Alchemy service
-    // Optional: powers POST /api/contract/transactions for EVM chains.
-    let alchemy_api_key = env::var("ALCHEMY_API_KEY").unwrap_or_default();
-    let alchemy_service = AlchemyService::new(alchemy_api_key);
-    if alchemy_service.is_configured() {
-        log::info!("✅ Alchemy service initialized");
-    } else {
-        log::warn!("ALCHEMY_API_KEY not set; /api/contract/transactions is disabled");
-    }
+    // Optional, multichain builds only: POST /api/contract/transactions for
+    // EVM chains through Alchemy.
+    #[cfg(feature = "multichain")]
+    let alchemy_service = {
+        let service = AlchemyService::new(env::var("ALCHEMY_API_KEY").unwrap_or_default());
+        if service.is_configured() {
+            log::info!("✅ Alchemy service initialized");
+        } else {
+            log::warn!("ALCHEMY_API_KEY not set; /api/contract/transactions is disabled");
+        }
+        service
+    };
+    log::info!("  - Enabled chains: {}", services::chains::enabled_chains().join(", "));
     
     // Warn about ephemeral storage only on cloud platforms (Render, Heroku, etc.)
     if config.database_url.contains("/tmp/") && (env::var("RENDER").is_ok() || env::var("DYNO").is_ok()) {
@@ -160,10 +165,12 @@ async fn main() -> std::io::Result<()> {
             headers = headers.add(("Strict-Transport-Security", "max-age=31536000; includeSubDomains"));
         }
 
-        App::new()
+        let app = App::new();
+        #[cfg(feature = "multichain")]
+        let app = app.app_data(web::Data::new(alchemy_service.clone()));
+        app
             .app_data(web::Data::new(db_pool.clone()))
             .app_data(web::Data::new(config.clone()))
-            .app_data(web::Data::new(alchemy_service.clone()))
             .app_data(web::Data::new(ai_service.clone()))
             .app_data(web::Data::new(analytics_store.clone()))
             // Innermost first: sessions + CSRF, then rate limits, then

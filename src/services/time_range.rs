@@ -171,11 +171,13 @@ impl TimeFrame {
 }
 
 /// `YYYY-MM-DD` of a unix time, UTC.
+#[cfg(test)]
 pub fn day(ts: i64) -> String {
     date_of(ts).to_string()
 }
 
 /// Start of the UTC day `YYYY-MM-DD`.
+#[cfg(test)]
 pub fn day_start(day: &str) -> Option<i64> {
     NaiveDate::parse_from_str(day, "%Y-%m-%d").ok().map(midnight)
 }

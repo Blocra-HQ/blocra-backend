@@ -64,3 +64,6 @@ lettre = { version = "0.11", optional = true }
 [features]
 default = []
 email = ["lettre"]
+# Chains other than Stellar (Starknet, EVM, Solana, CometBFT) and the
+# Alchemy transaction fetcher. Off by default: BlocRA ships Stellar-only.
+multichain = []

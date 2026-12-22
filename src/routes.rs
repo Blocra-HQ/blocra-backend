@@ -8,6 +8,7 @@ mod query;
 mod health;
 mod feedback;
 mod dashboard_builder;
+#[cfg(feature = "multichain")]
 mod contract_transactions;
 mod ai;
 mod sql;
@@ -25,9 +26,15 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .configure(query::configure)
             .configure(feedback::configure)
             .configure(dashboard_builder::configure)
-            .configure(contract_transactions::configure)
             .configure(ai::configure)
             .configure(sql::configure)
             .configure(reports::configure)
+            .configure(multichain_routes)
     );
+}
+
+/// Routes that exist only in `--features multichain` builds.
+fn multichain_routes(_cfg: &mut web::ServiceConfig) {
+    #[cfg(feature = "multichain")]
+    contract_transactions::configure(_cfg);
 }

@@ -1,5 +1,7 @@
 use actix_web::{web, HttpResponse, Responder};
-use crate::{handlers::dashboard as dashboard_handler, db::DbPool, services::starknet::StarknetRpc, services::stellar::StellarService, services::chains::{self, ChainRpc}, services::analytics::{self, Analytics}, services::collector};
+use crate::{handlers::dashboard as dashboard_handler, db::DbPool, services::stellar::StellarService, services::chains, services::analytics::{self, Analytics}, services::collector};
+#[cfg(feature = "multichain")]
+use crate::{handlers::multichain, services::chains::ChainRpc, services::starknet::StarknetRpc};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -20,15 +22,11 @@ const FRESH_SECS: i64 = 8;
 const STELLAR_STALE_SECS: i64 = 60;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    let rpc_service = web::Data::new(StarknetRpc::new());
-    let stellar_service = web::Data::new(StellarService::from_env());
-    let chain_rpc = web::Data::new(ChainRpc::new());
-
+    let scope = web::scope("/dashboards").app_data(web::Data::new(StellarService::from_env()));
+    #[cfg(feature = "multichain")]
+    let scope = scope.app_data(web::Data::new(StarknetRpc::new())).app_data(web::Data::new(ChainRpc::new()));
     cfg.service(
-        web::scope("/dashboards")
-            .app_data(rpc_service)
-            .app_data(stellar_service)
-            .app_data(chain_rpc)
+        scope
             .route("", web::get().to(get_dashboard_data))
             .route("/analytics", web::get().to(get_analytics))
             .route("/stats", web::get().to(get_blockchain_stats))
@@ -56,14 +54,23 @@ async fn get_analytics(pool: web::Data<DbPool>) -> impl Responder {
     }
 }
 
+fn chain_not_enabled(id: &str) -> HttpResponse {
+    HttpResponse::NotFound().json(serde_json::json!({
+        "success": false,
+        "message": format!("Chain '{id}' is not enabled here. Enabled: {}.", chains::enabled_chains().join(", "))
+    }))
+}
+
 async fn get_blockchain_stats(
-    rpc: web::Data<StarknetRpc>,
+    req: actix_web::HttpRequest,
     stellar: web::Data<StellarService>,
-    chain_rpc: web::Data<ChainRpc>,
     store: web::Data<Analytics>,
     query: web::Query<StatsQuery>,
 ) -> impl Responder {
     let chain_id = query.chain.as_deref().unwrap_or("stellar");
+    if !chains::is_enabled(chain_id) {
+        return chain_not_enabled(chain_id);
+    }
 
     // Serve a block stored moments ago (by the Stellar collector or an
     // earlier request) rather than re-reading it from the RPC.
@@ -84,19 +91,20 @@ async fn get_blockchain_stats(
 
     let result = match chain_id {
         "stellar" => dashboard_handler::get_stellar_stats(&stellar).await,
-        "starknet" => dashboard_handler::get_blockchain_stats(&rpc).await,
-        other => match chains::chain(other) {
-            Some(chain) => dashboard_handler::get_chain_stats(&chain_rpc, other, chain).await,
-            None => {
-                return HttpResponse::NotFound().json(serde_json::json!({
-                    "success": false,
-                    "message": format!(
-                        "Unknown chain '{other}'. Supported chains: {}.",
-                        chains::registry().keys().map(String::as_str).collect::<Vec<_>>().join(", ")
-                    )
-                }))
-            }
+        #[cfg(feature = "multichain")]
+        other => match (other, req.app_data::<web::Data<StarknetRpc>>(), req.app_data::<web::Data<ChainRpc>>()) {
+            ("starknet", Some(rpc), _) => multichain::get_blockchain_stats(rpc).await,
+            (_, _, Some(rpc)) => match chains::chain(other) {
+                Some(chain) => multichain::get_chain_stats(rpc, other, chain).await,
+                None => return chain_not_enabled(other),
+            },
+            _ => return chain_not_enabled(other),
         },
+        #[cfg(not(feature = "multichain"))]
+        other => {
+            let _ = &req;
+            return chain_not_enabled(other);
+        }
     };
     match result {
         Ok(stats) => {
@@ -117,11 +125,8 @@ async fn get_blockchain_stats(
 /// each in the /stats response shape.
 async fn get_history(store: web::Data<Analytics>, query: web::Query<HistoryQuery>) -> impl Responder {
     let chain_id = query.chain.as_deref().unwrap_or("stellar");
-    if chain_id != "stellar" && chain_id != "starknet" && chains::chain(chain_id).is_none() {
-        return HttpResponse::NotFound().json(serde_json::json!({
-            "success": false,
-            "message": format!("Unknown chain '{chain_id}'")
-        }));
+    if !chains::is_enabled(chain_id) {
+        return chain_not_enabled(chain_id);
     }
     let limit = query.limit.unwrap_or(60).clamp(1, 500);
     match store.history(chain_id, limit).await {

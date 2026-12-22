@@ -5,3 +5,5 @@ pub mod dashboard;
 pub mod query;
 pub mod feedback;
 pub mod dashboard_builder;
+#[cfg(feature = "multichain")]
+pub mod multichain;
