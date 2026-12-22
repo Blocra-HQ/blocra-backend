@@ -91,8 +91,10 @@ def main():
     status, _, body = call("GET", f"{API}/api/auth/providers")
     check("providers configured", status == 200 and body["google"] and body["github"], body)
 
-    status, _, _ = call("GET", f"{API}/api/auth/me")
-    check("me without a session is 401", status == 401, status)
+    status, _, body = call("GET", f"{API}/api/auth/me")
+    check("me without a session is 200 with data null", status == 200 and body["data"] is None, (status, body))
+    status, _, _ = call("GET", f"{API}/api/auth/profile")
+    check("account endpoints without a session are 401", status == 401, status)
 
     status, loc, jar, callback, raw_cookies = sign_in("google", "/app/reports?tab=2", {"as_sub": f"g-ada-{RUN}", "as_email": f"ada-{RUN}@example.com"})
     check("callback redirects back to next", status == 302 and loc == PUBLIC + "/app/reports?tab=2", (status, loc))
@@ -147,8 +149,10 @@ def main():
 
     status, _, _ = call("POST", f"{API}/api/auth/logout", cookies=cookies, headers=h)
     check("logout", status == 200, status)
-    status, _, _ = call("GET", f"{API}/api/auth/me", cookies=cookies)
-    check("revoked session no longer works", status == 401, status)
+    status, _, body = call("GET", f"{API}/api/auth/me", cookies=cookies)
+    check("revoked session no longer works", status == 200 and body["data"] is None, (status, body))
+    status, _, _ = call("GET", f"{API}/api/auth/profile", cookies=cookies)
+    check("revoked session gets 401 on account endpoints", status == 401, status)
 
     # Admin: only people whose verified email is in ADMIN_EMAILS (CI and the
     # local run use admin-e2e@example.com).

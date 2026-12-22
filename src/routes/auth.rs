@@ -5,7 +5,7 @@
 //! | GET  /auth/providers | Which sign-in providers are configured |
 //! | GET  /auth/{provider}/start | Redirects to Google or GitHub (`?next=`, `?link=1`, attribution) |
 //! | GET  /auth/{provider}/callback | Finishes sign-in, sets the session cookie, redirects back |
-//! | GET  /auth/me | The account, its linked sign-ins and whether onboarding is pending |
+//! | GET  /auth/me | The account, its linked sign-ins and whether onboarding is pending (`data: null` when signed out) |
 //! | POST /auth/logout | Revokes this session |
 //! | POST /auth/onboarding | "How did you hear about BlocRA?" |
 //! | DELETE /auth/identities/{provider} | Unlinks google, github or wallet |
@@ -136,7 +136,12 @@ async fn callback(pool: web::Data<DbPool>, req: HttpRequest, path: web::Path<Str
         .finish()
 }
 
+/// Signed out is a normal state, not an error: `data` is null (so browsers
+/// don't log a failed request on every visit).
 async fn me(pool: web::Data<DbPool>, req: HttpRequest) -> HttpResponse {
+    if session::current(&req).is_none() {
+        return ok(serde_json::json!({ "success": true, "data": null }));
+    }
     match account::me(&pool, &req).await {
         Ok(me) => ok(serde_json::json!({ "success": true, "data": me })),
         Err(e) => e.error_response(),
