@@ -1,12 +1,20 @@
-//! Per-IP fixed-window rate limiting.
+//! Per-IP fixed-window rate limiting, with tighter buckets for costly routes.
 //!
-//! Each client IP may make RATE_LIMIT_MAX_REQUESTS requests (default 1000) per
-//! RATE_LIMIT_WINDOW_SECS (default 900). Over the limit, requests get 429 with
-//! Retry-After; every response carries RateLimit-Limit / -Remaining / -Reset.
-//! /api/health is never limited. (An open dashboard polls about 100 times in
-//! 15 minutes, so the default leaves room for several tabs and queries.) Behind a reverse proxy (Render, nginx) set
-//! TRUST_PROXY=1 so the client IP comes from X-Forwarded-For; otherwise the
-//! socket address is used, since the header can be forged by anyone.
+//! | Bucket | Routes | Default per 15 min |
+//! |---|---|---|
+//! | auth | /api/auth/{provider}/start, /callback, /auth/wallet/* | 30 (RATE_LIMIT_AUTH) |
+//! | ai | /api/ai/* | 60 (RATE_LIMIT_AI) |
+//! | query | /api/sql/*, /api/query/* | 300 (RATE_LIMIT_QUERY) |
+//! | general | everything else | 1000 (RATE_LIMIT_MAX_REQUESTS) |
+//!
+//! The window is RATE_LIMIT_WINDOW_SECS (default 900). Over the limit,
+//! requests get 429 with Retry-After; every response carries
+//! RateLimit-Limit / -Remaining / -Reset. /api/health is never limited.
+//!
+//! Behind one reverse proxy (Render, nginx) set TRUST_PROXY=1: the client IP
+//! is then the *rightmost* X-Forwarded-For entry, the one the proxy itself
+//! appended. Entries to its left come from the client and can be forged, so
+//! they are never used. Without TRUST_PROXY the socket address is used.
 
 use actix_web::{
     body::EitherBody,
@@ -61,22 +69,62 @@ impl FixedWindow {
     }
 }
 
-fn limiter() -> &'static Mutex<FixedWindow> {
-    static LIMITER: OnceLock<Mutex<FixedWindow>> = OnceLock::new();
-    LIMITER.get_or_init(|| {
-        let env = |k: &str, d: u64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        Mutex::new(FixedWindow::new(
-            env("RATE_LIMIT_MAX_REQUESTS", 1000) as u32,
-            env("RATE_LIMIT_WINDOW_SECS", 900),
-        ))
-    })
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bucket {
+    Auth,
+    Ai,
+    Query,
+    General,
+}
+
+pub fn bucket_for(path: &str) -> Bucket {
+    let auth_flow = path.starts_with("/api/auth/")
+        && (path.ends_with("/start") || path.ends_with("/callback") || path.starts_with("/api/auth/wallet/"));
+    if auth_flow {
+        Bucket::Auth
+    } else if path.starts_with("/api/ai/") || path == "/api/ai" {
+        Bucket::Ai
+    } else if path.starts_with("/api/sql/") || path.starts_with("/api/query/") {
+        Bucket::Query
+    } else {
+        Bucket::General
+    }
+}
+
+fn env_u64(k: &str, d: u64) -> u64 {
+    std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
+}
+
+fn limiter(bucket: Bucket) -> &'static Mutex<FixedWindow> {
+    static AUTH: OnceLock<Mutex<FixedWindow>> = OnceLock::new();
+    static AI: OnceLock<Mutex<FixedWindow>> = OnceLock::new();
+    static QUERY: OnceLock<Mutex<FixedWindow>> = OnceLock::new();
+    static GENERAL: OnceLock<Mutex<FixedWindow>> = OnceLock::new();
+    let (cell, key, default) = match bucket {
+        Bucket::Auth => (&AUTH, "RATE_LIMIT_AUTH", 30),
+        Bucket::Ai => (&AI, "RATE_LIMIT_AI", 60),
+        Bucket::Query => (&QUERY, "RATE_LIMIT_QUERY", 300),
+        Bucket::General => (&GENERAL, "RATE_LIMIT_MAX_REQUESTS", 1000),
+    };
+    cell.get_or_init(|| Mutex::new(FixedWindow::new(env_u64(key, default) as u32, env_u64("RATE_LIMIT_WINDOW_SECS", 900))))
+}
+
+/// The client address: the rightmost X-Forwarded-For hop when a trusted
+/// proxy sits in front, else the socket peer.
+pub fn client_ip(forwarded_for: Option<&str>, peer: Option<&str>, trust_proxy: bool) -> String {
+    if trust_proxy {
+        if let Some(last) = forwarded_for.and_then(|h| h.rsplit(',').map(str::trim).find(|s| !s.is_empty())) {
+            return last.to_string();
+        }
+    }
+    peer.map(|p| p.rsplit_once(':').map(|(ip, _)| ip).unwrap_or(p).to_string()).unwrap_or_else(|| "unknown".into())
 }
 
 fn client_key(req: &ServiceRequest) -> String {
     let trust_proxy = std::env::var("TRUST_PROXY").map(|v| v == "1" || v == "true").unwrap_or(false);
-    let info = req.connection_info();
-    let addr = if trust_proxy { info.realip_remote_addr() } else { info.peer_addr() };
-    addr.unwrap_or("unknown").to_string()
+    let xff = req.headers().get("x-forwarded-for").and_then(|h| h.to_str().ok());
+    let peer = req.peer_addr().map(|a| a.ip().to_string());
+    client_ip(xff, peer.as_deref(), trust_proxy)
 }
 
 pub struct RateLimitMiddleware;
@@ -129,7 +177,7 @@ where
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let key = client_key(&req);
         let (decision, max) = {
-            let mut l = limiter().lock().unwrap_or_else(|p| p.into_inner());
+            let mut l = limiter(bucket_for(req.path())).lock().unwrap_or_else(|p| p.into_inner());
             (l.check(&key, now), l.max)
         };
 
@@ -175,6 +223,25 @@ mod tests {
         assert_eq!(w.check("b", 1020), Decision::Allowed { remaining: 1, reset_in: 60 });
         // A new window starts once the old one ends.
         assert_eq!(w.check("a", 1060), Decision::Allowed { remaining: 1, reset_in: 60 });
+    }
+
+    #[test]
+    fn forged_forwarded_for_entries_are_ignored() {
+        // The client sent "1.1.1.1"; the proxy appended the real address.
+        assert_eq!(client_ip(Some("1.1.1.1, 203.0.113.9"), Some("10.0.0.2"), true), "203.0.113.9");
+        assert_eq!(client_ip(Some("1.1.1.1"), Some("10.0.0.2"), false), "10.0.0.2");
+        assert_eq!(client_ip(None, Some("10.0.0.2"), true), "10.0.0.2");
+    }
+
+    #[test]
+    fn costly_routes_get_their_own_buckets() {
+        assert_eq!(bucket_for("/api/auth/google/start"), Bucket::Auth);
+        assert_eq!(bucket_for("/api/auth/github/callback"), Bucket::Auth);
+        assert_eq!(bucket_for("/api/auth/wallet/verify"), Bucket::Auth);
+        assert_eq!(bucket_for("/api/auth/me"), Bucket::General);
+        assert_eq!(bucket_for("/api/ai/analyze"), Bucket::Ai);
+        assert_eq!(bucket_for("/api/sql/run"), Bucket::Query);
+        assert_eq!(bucket_for("/api/dashboards/stats"), Bucket::General);
     }
 
     #[test]
