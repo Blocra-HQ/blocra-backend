@@ -214,24 +214,24 @@ pub type ColumnDoc = (&'static str, &'static str, &'static str);
 pub const TABLES: &[(&str, &str, &[ColumnDoc])] = &[
     (
         "blocks",
-        "One row per stored block or ledger. Every Stellar ledger is collected; other chains are sampled whenever their dashboard is viewed.",
+        "One row per stored ledger. Every ledger on the network is collected.",
         &[
-            ("chain", "TEXT", "Chain id, e.g. stellar, ethereum, solana"),
-            ("block_number", "INTEGER", "Block height or ledger sequence"),
+            ("chain", "TEXT", "Network id, the value 'stellar' here; filter on it in every query"),
+            ("block_number", "INTEGER", "Ledger sequence"),
             ("timestamp", "INTEGER", "Close time, unix seconds (use datetime(timestamp, 'unixepoch'))"),
-            ("transaction_count", "INTEGER", "Transactions in the block, failed included"),
+            ("transaction_count", "INTEGER", "Transactions in the ledger, failed included"),
             ("successful_txs", "INTEGER", "Successful transactions"),
             ("failed_txs", "INTEGER", "Failed or reverted transactions"),
             ("unique_senders", "INTEGER", "Distinct source accounts / senders"),
-            ("operation_count", "INTEGER", "Stellar operations applied in the ledger, i.e. from successful transactions only (the operations table also has failed ones); null on other chains"),
-            ("total_fees", "REAL", "Fees paid in the block, in fee_unit"),
-            ("fee_unit", "TEXT", "XLM, ETH, SOL, ..."),
-            ("gas_used", "INTEGER", "Gas (EVM, Starknet) or compute units (Solana); null on Stellar"),
+            ("operation_count", "INTEGER", "Operations applied in the ledger, i.e. from successful transactions only (the operations table also has failed ones)"),
+            ("total_fees", "REAL", "Fees paid in the ledger, in fee_unit"),
+            ("fee_unit", "TEXT", "The fee currency, XLM"),
+            ("gas_used", "INTEGER", "Unused on this network (null)"),
         ],
     ),
     (
         "transactions",
-        "Stellar transactions from every collected ledger (recent hours only; see retention).",
+        "Transactions from every collected ledger (recent hours only; see retention).",
         &[
             ("chain", "TEXT", "stellar"),
             ("block_number", "INTEGER", "Ledger sequence"),
@@ -246,7 +246,7 @@ pub const TABLES: &[(&str, &str, &[ColumnDoc])] = &[
     ),
     (
         "operations",
-        "Stellar operations from every collected ledger, including those in failed transactions (recent hours only; see retention).",
+        "Operations from every collected ledger, including those in failed transactions (recent hours only; see retention).",
         &[
             ("chain", "TEXT", "stellar"),
             ("id", "TEXT", "Operation id"),
@@ -296,8 +296,8 @@ pub const TABLES: &[(&str, &str, &[ColumnDoc])] = &[
             ("from_address", "TEXT", "Sender (null for mint)"),
             ("to_address", "TEXT", "Recipient (null for burn and clawback)"),
             ("amount", "TEXT", "Exact amount in the token's smallest unit"),
-            ("amount_raw", "REAL", "Same amount as a number (may round past 15 digits); divide by 10^decimals (7 for Stellar assets)"),
-            ("asset", "TEXT", "Stellar Asset Contracts: native or CODE:ISSUER"),
+            ("amount_raw", "REAL", "Same amount as a number (may round past 15 digits); divide by 10^decimals (7 for standard assets)"),
+            ("asset", "TEXT", "Asset contracts: native or CODE:ISSUER"),
             ("user_account", "TEXT", "The transaction's user"),
         ],
     ),
