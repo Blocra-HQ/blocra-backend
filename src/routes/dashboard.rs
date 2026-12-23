@@ -24,6 +24,12 @@ pub(crate) struct HistoryQuery {
 const FRESH_SECS: i64 = 8;
 /// Serve stored Stellar ledgers up to this old before reading Horizon live.
 const STELLAR_STALE_SECS: i64 = 60;
+/// While the collector stored a ledger this recently it is working, even if
+/// it is catching up; serve its newest ledger instead of a slow live read.
+const COLLECTOR_ACTIVE_SECS: i64 = 45;
+/// The longest a request waits on a live read before answering with the
+/// newest stored block instead (a busy ledger can take Horizon a minute).
+const LIVE_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12);
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     let scope = web::scope("/dashboards").app_data(web::Data::new(StellarService::from_env()));
@@ -72,13 +78,14 @@ async fn get_blockchain_stats(
 
     // Serve a block stored moments ago (by the Stellar collector or an
     // earlier request) rather than re-reading it from the RPC.
-    if let Ok(Some((summary, collected_at))) = store.latest_summary(chain_id).await {
+    let stored = store.latest_summary(chain_id).await.ok().flatten();
+    if let Some((summary, collected_at)) = &stored {
         // The collector stores every Stellar ledger, so the store is the
         // source of truth unless it has stalled (a live Horizon read takes
-        // 5-15 s). Other chains are only stored when fetched.
+        // 5-60 s). Other chains are only stored when fetched.
         let ledger_age = analytics::now() - summary["timestamp"].as_i64().unwrap_or(0);
         let fresh = if chain_id == "stellar" && collector::enabled() {
-            ledger_age <= STELLAR_STALE_SECS
+            ledger_age <= STELLAR_STALE_SECS || analytics::now() - collected_at <= COLLECTOR_ACTIVE_SECS
         } else {
             analytics::now() - collected_at <= FRESH_SECS
         };
@@ -87,23 +94,44 @@ async fn get_blockchain_stats(
         }
     }
 
-    let result = match chain_id {
-        "stellar" => dashboard_handler::get_stellar_stats(&stellar).await,
-        #[cfg(feature = "multichain")]
-        other => match (other, req.app_data::<web::Data<StarknetRpc>>(), req.app_data::<web::Data<ChainRpc>>()) {
-            ("starknet", Some(rpc), _) => multichain::get_blockchain_stats(rpc).await,
-            (_, _, Some(rpc)) => match chains::chain(other) {
-                Some(chain) => multichain::get_chain_stats(rpc, other, chain).await,
-                None => return chain_not_enabled(other),
+    let live = async {
+        match chain_id {
+            "stellar" => dashboard_handler::get_stellar_stats(&stellar).await,
+            #[cfg(feature = "multichain")]
+            other => match (other, req.app_data::<web::Data<StarknetRpc>>(), req.app_data::<web::Data<ChainRpc>>()) {
+                ("starknet", Some(rpc), _) => multichain::get_blockchain_stats(rpc).await,
+                (_, _, Some(rpc)) => match chains::chain(other) {
+                    Some(chain) => multichain::get_chain_stats(rpc, other, chain).await,
+                    None => Err(AppError::NotFound(format!("Chain {other} is not enabled"))),
+                },
+                _ => Err(AppError::NotFound(format!("Chain {other} is not enabled"))),
             },
-            _ => return chain_not_enabled(other),
-        },
-        #[cfg(not(feature = "multichain"))]
-        other => {
-            let _ = &req;
-            return chain_not_enabled(other);
+            #[cfg(not(feature = "multichain"))]
+            _ => Err(AppError::NotFound(String::new())),
         }
     };
+    #[cfg(not(feature = "multichain"))]
+    if chain_id != "stellar" {
+        let _ = &req;
+        return chain_not_enabled(chain_id);
+    }
+    // A slow or failing live read falls back to the newest stored block, so
+    // the dashboard always gets an answer within LIVE_READ_TIMEOUT.
+    let result = match tokio::time::timeout(LIVE_READ_TIMEOUT, live).await {
+        Ok(r) => r,
+        Err(_) => {
+            log::warn!("Live {chain_id} read took over {}s", LIVE_READ_TIMEOUT.as_secs());
+            match stored {
+                Some((summary, _)) => return HttpResponse::Ok().json(summary),
+                None => Err(AppError::Internal(format!("{chain_id} did not answer in time"))),
+            }
+        }
+    };
+    if result.is_err() {
+        if let Some((summary, _)) = stored {
+            return HttpResponse::Ok().json(summary);
+        }
+    }
     match result {
         Ok(stats) => {
             // Every block a dashboard fetches becomes part of the history.
