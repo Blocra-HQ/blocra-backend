@@ -9,7 +9,7 @@
 #   disk: { name: blocra-data, mountPath: /app/data, sizeGB: 1 }
 services:
   - type: web
-    name: blocra-api
+    name: blocra-backend
     runtime: docker
     plan: free
     region: frankfurt
