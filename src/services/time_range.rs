@@ -170,6 +170,141 @@ impl TimeFrame {
     }
 }
 
+/// A calendar period for Proof Reports: a quarter (`2026-Q3`), a month
+/// (`2026-07`), a year (`2026`) or custom dates (`2026-07-01..2026-08-15`).
+/// All boundaries are UTC days; `to` is inclusive.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CalendarPeriod {
+    /// `quarter`, `month`, `year` or `custom`.
+    pub kind: String,
+    /// The canonical label, e.g. `2026-Q3`.
+    pub label: String,
+    /// First day, `YYYY-MM-DD`.
+    pub from: String,
+    /// Last day (inclusive), `YYYY-MM-DD`.
+    pub to: String,
+}
+
+fn ymd(y: i32, m: u32, d: u32) -> Result<NaiveDate, AppError> {
+    NaiveDate::from_ymd_opt(y, m, d).ok_or_else(|| bad("Invalid date in period"))
+}
+
+fn month_end(y: i32, m: u32) -> Result<NaiveDate, AppError> {
+    let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+    Ok(ymd(ny, nm, 1)? - chrono::Duration::days(1))
+}
+
+fn period_error(s: &str) -> AppError {
+    bad(format!(
+        "Unknown period \"{s}\": use a quarter (2026-Q3), a month (2026-07), a year (2026) or dates (2026-07-01..2026-08-15)"
+    ))
+}
+
+impl CalendarPeriod {
+    /// Parses a period. Years must be 2000-2100 so typos fail loudly.
+    pub fn parse(s: &str) -> Result<Self, AppError> {
+        let s = s.trim();
+        let year = |y: &str| -> Result<i32, AppError> {
+            let y: i32 = y.parse().map_err(|_| period_error(s))?;
+            if (2000..=2100).contains(&y) {
+                Ok(y)
+            } else {
+                Err(period_error(s))
+            }
+        };
+        if let Some((a, b)) = s.split_once("..") {
+            let from = NaiveDate::parse_from_str(a.trim(), "%Y-%m-%d").map_err(|_| period_error(s))?;
+            let to = NaiveDate::parse_from_str(b.trim(), "%Y-%m-%d").map_err(|_| period_error(s))?;
+            if to < from {
+                return Err(bad("The period ends before it starts"));
+            }
+            if (to - from).num_days() > 366 {
+                return Err(bad("A custom period covers at most 366 days"));
+            }
+            return Ok(Self { kind: "custom".into(), label: format!("{from}..{to}"), from: from.to_string(), to: to.to_string() });
+        }
+        let upper = s.to_ascii_uppercase();
+        if let Some((y, q)) = upper.split_once("-Q") {
+            let y = year(y)?;
+            let q: u32 = q.parse().map_err(|_| period_error(s))?;
+            if !(1..=4).contains(&q) {
+                return Err(period_error(s));
+            }
+            let first = (q - 1) * 3 + 1;
+            return Ok(Self {
+                kind: "quarter".into(),
+                label: format!("{y}-Q{q}"),
+                from: ymd(y, first, 1)?.to_string(),
+                to: month_end(y, first + 2)?.to_string(),
+            });
+        }
+        if let Some((y, m)) = s.split_once('-') {
+            let y = year(y)?;
+            let m: u32 = m.parse().map_err(|_| period_error(s))?;
+            if !(1..=12).contains(&m) || s.len() != 7 {
+                return Err(period_error(s));
+            }
+            return Ok(Self {
+                kind: "month".into(),
+                label: format!("{y}-{m:02}"),
+                from: ymd(y, m, 1)?.to_string(),
+                to: month_end(y, m)?.to_string(),
+            });
+        }
+        let y = year(s)?;
+        Ok(Self { kind: "year".into(), label: y.to_string(), from: ymd(y, 1, 1)?.to_string(), to: ymd(y, 12, 31)?.to_string() })
+    }
+
+    fn dates(&self) -> (NaiveDate, NaiveDate) {
+        let p = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").unwrap_or_default();
+        (p(&self.from), p(&self.to))
+    }
+
+    /// Number of days, both ends included.
+    pub fn days(&self) -> i64 {
+        let (a, b) = self.dates();
+        (b - a).num_days() + 1
+    }
+
+    /// Start (inclusive) and end (exclusive) as unix seconds.
+    pub fn bounds(&self) -> (i64, i64) {
+        let (a, b) = self.dates();
+        (midnight(a), midnight(b.succ_opt().unwrap_or(b)))
+    }
+
+    /// The period before: the previous quarter, month or year, or for
+    /// custom dates the same number of days just before.
+    pub fn previous(&self) -> Self {
+        let (a, _) = self.dates();
+        let before = a.pred_opt().unwrap_or(a);
+        use chrono::Datelike;
+        let spec = match self.kind.as_str() {
+            "quarter" => format!("{}-Q{}", before.year(), (before.month() - 1) / 3 + 1),
+            "month" => format!("{}-{:02}", before.year(), before.month()),
+            "year" => before.year().to_string(),
+            _ => {
+                let start = a - chrono::Duration::days(self.days());
+                format!("{start}..{before}")
+            }
+        };
+        Self::parse(&spec).unwrap_or_else(|_| self.clone())
+    }
+
+    /// This period and the `n - 1` before it, oldest first.
+    pub fn with_previous(&self, n: usize) -> Vec<Self> {
+        let mut out = vec![self.clone()];
+        while out.len() < n {
+            let prev = out[out.len() - 1].previous();
+            if prev == out[out.len() - 1] {
+                break;
+            }
+            out.push(prev);
+        }
+        out.reverse();
+        out
+    }
+}
+
 /// `YYYY-MM-DD` of a unix time, UTC.
 #[cfg(test)]
 pub fn day(ts: i64) -> String {
@@ -261,5 +396,44 @@ mod tests {
         assert_eq!(p(Some("today"), None, None).unwrap().report_days().days, 1);
         assert_eq!(p(Some("all"), None, None).unwrap().report_days().days, 41);
         assert_eq!(day_start("2026-11-16"), Some(NOW - 15 * 3600));
+    }
+
+    #[test]
+    fn quarters_are_utc_calendar_quarters() {
+        let q = CalendarPeriod::parse("2026-q1").unwrap();
+        assert_eq!((q.label.as_str(), q.from.as_str(), q.to.as_str(), q.days()), ("2026-Q1", "2026-01-01", "2026-03-31", 90));
+        let q2 = CalendarPeriod::parse("2024-Q1").unwrap();
+        assert_eq!(q2.days(), 91, "leap year Q1");
+        for (spec, from, to) in [("2026-Q2", "2026-04-01", "2026-06-30"), ("2026-Q3", "2026-07-01", "2026-09-30"), ("2026-Q4", "2026-10-01", "2026-12-31")] {
+            let p = CalendarPeriod::parse(spec).unwrap();
+            assert_eq!((p.from.as_str(), p.to.as_str()), (from, to));
+        }
+        // Bounds are UTC midnights; the end is exclusive.
+        let (a, b) = CalendarPeriod::parse("2026-Q4").unwrap().bounds();
+        assert_eq!(day(a), "2026-10-01");
+        assert_eq!(a % 86_400, 0);
+        assert_eq!(day(b - 1), "2026-12-31");
+        assert_eq!(day(b), "2027-01-01");
+        assert!(CalendarPeriod::parse("2026-Q5").is_err());
+        assert!(CalendarPeriod::parse("2026-Q0").is_err());
+    }
+
+    #[test]
+    fn months_years_custom_and_previous() {
+        let m = CalendarPeriod::parse("2026-02").unwrap();
+        assert_eq!((m.to.as_str(), m.days()), ("2026-02-28", 28));
+        assert_eq!(CalendarPeriod::parse("2024-02").unwrap().to, "2024-02-29");
+        assert_eq!(CalendarPeriod::parse("2026-01").unwrap().previous().label, "2025-12");
+        assert_eq!(CalendarPeriod::parse("2026-Q1").unwrap().previous().label, "2025-Q4");
+        assert_eq!(CalendarPeriod::parse("2026").unwrap().previous().label, "2025");
+        let c = CalendarPeriod::parse("2026-07-01..2026-07-10").unwrap();
+        assert_eq!((c.kind.as_str(), c.days()), ("custom", 10));
+        let pc = c.previous();
+        assert_eq!((pc.from.as_str(), pc.to.as_str()), ("2026-06-21", "2026-06-30"));
+        let three: Vec<String> = CalendarPeriod::parse("2026-Q3").unwrap().with_previous(3).into_iter().map(|p| p.label).collect();
+        assert_eq!(three, ["2026-Q1", "2026-Q2", "2026-Q3"]);
+        for bad in ["2026-13", "26", "1999", "2026-07-10..2026-07-01", "2026-7", "Q3", "2025-01-01..2026-06-01"] {
+            assert!(CalendarPeriod::parse(bad).is_err(), "{bad}");
+        }
     }
 }
