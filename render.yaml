@@ -20,6 +20,9 @@ services:
       # Generated once by Render; keeps sessions valid across deploys.
       - key: JWT_SECRET
         generateValue: true
+      # Encrypts stored source credentials (AES-256-GCM). Keep it stable.
+      - key: BLOCRA_CREDENTIALS_KEY
+        generateValue: true
       # Stellar secret seed (S...) BlocRA signs reports with; make one with
       # scripts/new-signing-key.py. Keep it stable and private: changing it
       # breaks verification of earlier reports.

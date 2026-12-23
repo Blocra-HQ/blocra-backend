@@ -17,3 +17,4 @@ pub mod contract_events;
 pub mod contract_spec;
 pub mod soroban_rpc;
 pub mod time_range;
+pub mod credentials;
