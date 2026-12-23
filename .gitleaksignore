@@ -1,0 +1,2 @@
+# Empty placeholder in the example env file, not a secret.
+.env.example:generic-api-key:108
