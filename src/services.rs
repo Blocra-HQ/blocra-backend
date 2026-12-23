@@ -26,3 +26,5 @@ pub mod profiling;
 pub mod agent_payments;
 pub mod facilitators;
 pub mod snapshots;
+pub mod chart_grammar;
+pub mod reconcile;

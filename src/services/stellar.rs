@@ -235,6 +235,24 @@ impl StellarService {
         Ok(resp.embedded.map(|e| e.records).unwrap_or_default())
     }
 
+    /// GETs any Horizon path as JSON (`Ok(None)` on 404).
+    pub async fn horizon_json(&self, path: &str) -> Result<Option<serde_json::Value>, AppError> {
+        for base in &self.horizon_urls {
+            let url = format!("{}{}", base.trim_end_matches('/'), path);
+            if let Ok(resp) = self.client.get(&url).send().await {
+                if resp.status() == reqwest::StatusCode::NOT_FOUND {
+                    return Ok(None);
+                }
+                if resp.status().is_success() {
+                    if let Ok(v) = resp.json::<serde_json::Value>().await {
+                        return Ok(Some(v));
+                    }
+                }
+            }
+        }
+        Err(AppError::BadRequest("Stellar Horizon unavailable".into()))
+    }
+
     pub async fn latest_ledger(&self) -> Result<LedgerInfo, AppError> {
         self.records::<LedgerInfo>("/ledgers?order=desc&limit=1")
             .await?
