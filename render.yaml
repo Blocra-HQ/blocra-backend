@@ -1,21 +1,21 @@
 # Render Blueprint for the BlocRA API.
 # Render dashboard -> New -> Blueprint -> select this repository.
 #
-# The Starter plan is required: the ledger collector runs continuously and the
-# SQLite databases need a persistent disk (free services sleep and have none).
+# Free plan (owner's choice). Free services sleep after 15 minutes without
+# traffic and have no persistent disk: the SQLite data in /app/data starts
+# empty after every restart or deploy, and the collector backfills recent
+# ledgers again (ANALYTICS_STELLAR_BACKFILL). Accounts and saved work are
+# lost on restart too. For persistence, switch to `plan: starter` and add:
+#   disk: { name: blocra-data, mountPath: /app/data, sizeGB: 1 }
 services:
   - type: web
     name: blocra-api
     runtime: docker
-    plan: starter
+    plan: free
     region: frankfurt
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     autoDeploy: true
-    disk:
-      name: blocra-data
-      mountPath: /app/data
-      sizeGB: 10
     envVars:
       # Generated once by Render; keeps sessions valid across deploys.
       - key: JWT_SECRET
