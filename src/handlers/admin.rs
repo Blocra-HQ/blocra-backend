@@ -363,13 +363,13 @@ pub async fn require_admin(pool: &DbPool, req: &HttpRequest) -> Result<(), AppEr
 }
 
 /// One row of a "where sign-ups come from" breakdown.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct SourceCount {
     pub value: String,
     pub users: i64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct SignupSources {
     pub total_users: i64,
     pub last_30_days: i64,

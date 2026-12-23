@@ -84,12 +84,25 @@ async fn interface_for_naming(store: &Analytics, rpc: &SorobanRpc, id: &str) -> 
     load_interface(store, rpc, id, false).await.ok()
 }
 
-#[derive(Deserialize)]
-struct InterfaceQuery {
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct InterfaceQuery {
+    /// `true`: read the interface from the network now instead of the cached copy.
     refresh: Option<bool>,
 }
 
-async fn interface(
+#[utoipa::path(
+    get,
+    path = "/api/contracts/{id}/interface",
+    tag = "contracts",
+    params(("id" = String, Path, description = "Contract id (`C...`)"), InterfaceQuery),
+    responses(
+        (status = 200, description = "The functions and events the contract declares", body = crate::routes::openapi::ContractInterface),
+        (status = 400, description = "Not a contract id, or an invalid time frame", body = crate::routes::openapi::Failure),
+        (status = 404, description = "No such contract on the network", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn interface(
     path: web::Path<String>,
     q: web::Query<InterfaceQuery>,
     store: web::Data<Analytics>,
@@ -106,12 +119,18 @@ async fn interface(
     }
 }
 
-#[derive(Deserialize)]
-struct ListQuery {
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ListQuery {
+    /// How many to return, newest first (default 50).
     limit: Option<i64>,
+    /// Events only: keep events with this name.
     name: Option<String>,
+    /// `1h`, `24h`, `7d`, `all`, ...
     range: Option<String>,
+    /// Start date, `YYYY-MM-DD` (UTC).
     from: Option<String>,
+    /// End date, `YYYY-MM-DD` (UTC).
     to: Option<String>,
 }
 
@@ -121,7 +140,17 @@ impl ListQuery {
     }
 }
 
-async fn calls(
+#[utoipa::path(
+    get,
+    path = "/api/contracts/{id}/calls",
+    tag = "contracts",
+    params(("id" = String, Path, description = "Contract id (`C...`)"), ListQuery),
+    responses(
+        (status = 200, description = "Recent calls, with arguments named from the interface when known", body = crate::routes::openapi::ContractCalls),
+        (status = 400, description = "Not a contract id, or an invalid time frame", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn calls(
     path: web::Path<String>,
     q: web::Query<ListQuery>,
     store: web::Data<Analytics>,
@@ -146,7 +175,17 @@ async fn calls(
     }
 }
 
-async fn events(
+#[utoipa::path(
+    get,
+    path = "/api/contracts/{id}/events",
+    tag = "contracts",
+    params(("id" = String, Path, description = "Contract id (`C...`)"), ListQuery),
+    responses(
+        (status = 200, description = "Recent events, with fields named from the interface when known", body = crate::routes::openapi::ContractEvents),
+        (status = 400, description = "Not a contract id, or an invalid time frame", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn events(
     path: web::Path<String>,
     q: web::Query<ListQuery>,
     store: web::Data<Analytics>,
@@ -185,8 +224,9 @@ async fn events(
     }
 }
 
-#[derive(Deserialize)]
-struct ActivityQuery {
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ActivityQuery {
     /// Legacy: the last N days (same as range=Nd).
     days: Option<i64>,
     range: Option<String>,
@@ -196,7 +236,17 @@ struct ActivityQuery {
     interval: Option<String>,
 }
 
-async fn activity(path: web::Path<String>, q: web::Query<ActivityQuery>, store: web::Data<Analytics>) -> HttpResponse {
+#[utoipa::path(
+    get,
+    path = "/api/contracts/{id}/activity",
+    tag = "contracts",
+    params(("id" = String, Path, description = "Contract id (`C...`)"), ActivityQuery),
+    responses(
+        (status = 200, description = "Calls, events and accounts over time", body = crate::routes::openapi::ContractActivity),
+        (status = 400, description = "Not a contract id, or an invalid time frame", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn activity(path: web::Path<String>, q: web::Query<ActivityQuery>, store: web::Data<Analytics>) -> HttpResponse {
     let result = async {
         let id = contract_id(&path)?;
         let days_range = q.days.map(|d| format!("{d}d"));

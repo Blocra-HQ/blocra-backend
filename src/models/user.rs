@@ -26,7 +26,7 @@ pub struct CreateUser {
     pub profile_picture: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct UserResponse {
     pub id: i64,
     pub wallet_address: Option<String>,

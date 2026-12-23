@@ -9,9 +9,12 @@ struct StatsQuery {
     chain: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct HistoryQuery {
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct HistoryQuery {
+    /// `stellar` (default); other chains only when enabled on this server.
     chain: Option<String>,
+    /// How many blocks, 1 to 500 (default 60).
     limit: Option<i64>,
 }
 
@@ -123,7 +126,17 @@ async fn get_blockchain_stats(
 
 /// GET /api/dashboards/history?chain=&limit= : stored blocks, oldest first,
 /// each in the /stats response shape.
-async fn get_history(store: web::Data<Analytics>, query: web::Query<HistoryQuery>) -> impl Responder {
+#[utoipa::path(
+    get,
+    path = "/api/dashboards/history",
+    tag = "network",
+    params(HistoryQuery),
+    responses(
+        (status = 200, description = "Stored blocks (ledgers), oldest first", body = crate::routes::openapi::History),
+        (status = 404, description = "The chain is not enabled on this server", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn get_history(store: web::Data<Analytics>, query: web::Query<HistoryQuery>) -> impl Responder {
     let chain_id = query.chain.as_deref().unwrap_or("stellar");
     if !chains::is_enabled(chain_id) {
         return chain_not_enabled(chain_id);

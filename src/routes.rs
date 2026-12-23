@@ -14,10 +14,12 @@ mod ai;
 mod sql;
 mod reports;
 mod contract_data;
+pub(crate) mod openapi;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(
         web::scope("/api")
+            .route("/openapi.json", web::get().to(openapi::serve))
             .configure(health::configure)
             .configure(auth::configure)
             .configure(admin::configure)

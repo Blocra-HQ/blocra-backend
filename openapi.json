@@ -1,0 +1,1574 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BlocRA API",
+    "description": "On-chain analytics you can verify: stored ledgers, SQL, contract activity and signed traction reports.\n\nRead endpoints are public. Signed-in endpoints use the session cookie set by Google or GitHub sign-in; every POST, PUT, PATCH or DELETE made with a session must also send the `blocra_csrf` cookie's value in the `X-CSRF-Token` header.",
+    "license": {
+      "name": "MIT"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/admin/signups": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/signups: where sign-ups come from.",
+        "operationId": "get_signups",
+        "responses": {
+          "200": {
+            "description": "Sign-up sources (admins only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signups"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/attestation/key": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "GET /api/attestation/key: the public key reports are signed with.\nThe public key reports are signed with.",
+        "operationId": "signing_key",
+        "responses": {
+          "200": {
+            "description": "BlocRA's report signing key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningKey"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This server does not sign reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Signed out is a normal state, not an error: `data` is null (so browsers\ndon't log a failed request on every visit).",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "The signed-in account, or `data: null` when signed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/providers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Which sign-in providers this server has credentials for.",
+        "operationId": "providers",
+        "responses": {
+          "200": {
+            "description": "Configured providers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Providers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{id}/activity": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "operationId": "activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contract id (`C...`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Legacy: the last N days (same as range=Nd).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "description": "hour or day (default: hour for recent frames up to 72h).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calls, events and accounts over time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractActivity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a contract id, or an invalid time frame",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{id}/calls": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "operationId": "calls",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contract id (`C...`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to return, newest first (default 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Events only: keep events with this name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "description": "`1h`, `24h`, `7d`, `all`, ...",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start date, `YYYY-MM-DD` (UTC).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End date, `YYYY-MM-DD` (UTC).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent calls, with arguments named from the interface when known",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractCalls"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a contract id, or an invalid time frame",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{id}/events": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "operationId": "events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contract id (`C...`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to return, newest first (default 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Events only: keep events with this name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "description": "`1h`, `24h`, `7d`, `all`, ...",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start date, `YYYY-MM-DD` (UTC).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End date, `YYYY-MM-DD` (UTC).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent events, with fields named from the interface when known",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractEvents"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a contract id, or an invalid time frame",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{id}/interface": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "operationId": "interface",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contract id (`C...`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "description": "`true`: read the interface from the network now instead of the cached copy.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The functions and events the contract declares",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractInterface"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a contract id, or an invalid time frame",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such contract on the network",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/history": {
+      "get": {
+        "tags": [
+          "network"
+        ],
+        "summary": "GET /api/dashboards/history?chain=&limit= : stored blocks, oldest first,\neach in the /stats response shape.",
+        "operationId": "get_history",
+        "parameters": [
+          {
+            "name": "chain",
+            "in": "query",
+            "description": "`stellar` (default); other chains only when enabled on this server.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many blocks, 1 to 500 (default 60).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored blocks (ledgers), oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The chain is not enabled on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness: always 200 while the process answers.",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "The server is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/query/run": {
+      "post": {
+        "tags": [
+          "query"
+        ],
+        "summary": "POST /api/query/run {sql}: read-only SQL, at most 1000 rows.",
+        "operationId": "run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Rows; `truncated` is true when the 1000-row limit cut the result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not read-only, invalid SQL or timed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/query/schema": {
+      "get": {
+        "tags": [
+          "query"
+        ],
+        "summary": "GET /api/query/schema: tables, columns and how much data is stored.",
+        "operationId": "schema",
+        "responses": {
+          "200": {
+            "description": "Tables, columns and stored coverage per chain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuerySchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/subjects": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "GET /api/reports/subjects?kind=contract|asset&days=7&limit=20",
+        "operationId": "subjects",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "`contract` (default) or `asset`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "The last N days (1 to the report maximum). Give either `days`, `range` or `from`/`to`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "description": "`today`, `7d`, `2w`, `1m`, `1y`, `all`, ...",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start date, `YYYY-MM-DD` (UTC).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End date, `YYYY-MM-DD` (UTC); defaults to today.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many to return (default 20).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The most active contracts or assets in the period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subjects"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/traction": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "GET /api/reports/traction?subject=C...|XLM|CODE:ISSUER&days=7[&chain=stellar][&signed=true]\n(or range=today|7d|2w|1m|1y|all, or from=YYYY-MM-DD[&to=YYYY-MM-DD] instead of days)",
+        "description": "With signed=true the response is `{success, signed: {report_json, attestation}}`,\nwhere attestation is BlocRA's Ed25519 signature over report_json.",
+        "operationId": "traction",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "description": "A contract id (`C...`), `XLM`, or an asset as `CODE:ISSUER`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "The last N days (1 to the report maximum). Give either `days`, `range` or `from`/`to`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "description": "`today`, `7d`, `2w`, `1m`, `1y`, `all`, ...",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Start date, `YYYY-MM-DD` (UTC).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "End date, `YYYY-MM-DD` (UTC); defaults to today.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chain",
+            "in": "query",
+            "description": "Only `stellar` today.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "signed",
+            "in": "query",
+            "description": "`true`: return the report signed by this server (`signed`) instead of `report`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "relayers",
+            "in": "query",
+            "description": "Comma-separated relayer accounts the project runs.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The traction report, or the signed envelope with `signed=true`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Traction"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid subject, chain or period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing stored for this subject",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`signed=true` but this server has no signing key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Attestation": {
+        "type": "object",
+        "required": [
+          "algorithm",
+          "signer",
+          "signature",
+          "payload_sha256",
+          "method_version",
+          "signed_at"
+        ],
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "example": "ed25519"
+          },
+          "method_version": {
+            "type": "string",
+            "example": "traction/1"
+          },
+          "payload_sha256": {
+            "type": "string",
+            "description": "Hex SHA-256 of `report_json`."
+          },
+          "signature": {
+            "type": "string",
+            "description": "Hex Ed25519 signature over `report_json` exactly as sent."
+          },
+          "signed_at": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "signer": {
+            "type": "string",
+            "description": "Stellar public key (`G...`) of the signer."
+          }
+        }
+      },
+      "Column": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ContractActivity": {
+        "type": "object",
+        "description": "Activity over a time frame. Also carries the per-bucket series of calls,\nevents and accounts (hourly or daily, per `interval`).",
+        "required": [
+          "success",
+          "contract",
+          "frame",
+          "interval",
+          "users_reached",
+          "users_direct",
+          "users_indirect_only"
+        ],
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "frame": {
+            "$ref": "#/components/schemas/Frame"
+          },
+          "interval": {
+            "type": "string",
+            "description": "`hour` or `day`."
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "users_direct": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accounts that called the contract themselves."
+          },
+          "users_indirect_only": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users_reached": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accounts that called the contract or were reached by its events."
+          }
+        }
+      },
+      "ContractCalls": {
+        "type": "object",
+        "required": [
+          "success",
+          "contract",
+          "calls"
+        ],
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {}
+          },
+          "contract": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ContractEvents": {
+        "type": "object",
+        "required": [
+          "success",
+          "contract",
+          "events"
+        ],
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {}
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ContractInterface": {
+        "type": "object",
+        "required": [
+          "success",
+          "interface"
+        ],
+        "properties": {
+          "interface": {
+            "description": "Functions and events from the contract's spec."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Coverage": {
+        "type": "object",
+        "required": [
+          "chain",
+          "blocks",
+          "first_block",
+          "last_block",
+          "first_time",
+          "last_time"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stored blocks (ledgers on Stellar)."
+          },
+          "chain": {
+            "type": "string"
+          },
+          "first_block": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "last_block": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          }
+        }
+      },
+      "Failure": {
+        "type": "object",
+        "required": [
+          "success",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "Always false."
+          }
+        }
+      },
+      "Frame": {
+        "type": "object",
+        "required": [
+          "label",
+          "all_time",
+          "from",
+          "to",
+          "from_iso",
+          "to_iso"
+        ],
+        "properties": {
+          "all_time": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "from_iso": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "e.g. `24h`, `7d`, `all`."
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "to_iso": {
+            "type": "string"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "uptime",
+          "timestamp"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "OK"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "uptime": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds since the server started.",
+            "minimum": 0
+          }
+        }
+      },
+      "History": {
+        "type": "object",
+        "required": [
+          "success",
+          "chain",
+          "points"
+        ],
+        "properties": {
+          "chain": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {},
+            "description": "Stored blocks, oldest first."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Identity": {
+        "type": "object",
+        "required": [
+          "provider",
+          "subject",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "required": [
+          "user",
+          "identities",
+          "needs_onboarding"
+        ],
+        "properties": {
+          "identities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Identity"
+            }
+          },
+          "needs_onboarding": {
+            "type": "boolean",
+            "description": "The \"How did you hear about BlocRA?\" question is still unanswered."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponse"
+          }
+        }
+      },
+      "MeEnvelope": {
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Me",
+                "description": "null when signed out."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Providers": {
+        "type": "object",
+        "required": [
+          "success",
+          "google",
+          "github"
+        ],
+        "properties": {
+          "github": {
+            "type": "boolean"
+          },
+          "google": {
+            "type": "boolean"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "QueryRun": {
+        "type": "object",
+        "required": [
+          "success",
+          "columns",
+          "rows",
+          "row_count",
+          "truncated",
+          "elapsed_ms"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "row_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "description": "One object per row, keyed by column name."
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the 1000-row limit cut the result."
+          }
+        }
+      },
+      "QuerySchema": {
+        "type": "object",
+        "required": [
+          "success",
+          "tables",
+          "coverage"
+        ],
+        "properties": {
+          "coverage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coverage"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Table"
+            }
+          }
+        }
+      },
+      "RunRequest": {
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "One read-only SELECT (or WITH ... SELECT). At most 1000 rows come back.",
+            "example": "SELECT block_number, transaction_count FROM blocks ORDER BY block_number DESC LIMIT 5"
+          }
+        }
+      },
+      "SignedReport": {
+        "type": "object",
+        "required": [
+          "report_json",
+          "attestation"
+        ],
+        "properties": {
+          "attestation": {
+            "$ref": "#/components/schemas/Attestation"
+          },
+          "report_json": {
+            "type": "string",
+            "description": "The report, serialized: verify the signature over these exact bytes."
+          }
+        }
+      },
+      "SigningKey": {
+        "type": "object",
+        "required": [
+          "success",
+          "algorithm",
+          "signer",
+          "method_version",
+          "chains"
+        ],
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "example": "ed25519"
+          },
+          "chains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method_version": {
+            "type": "string",
+            "example": "traction/1"
+          },
+          "signer": {
+            "type": "string",
+            "description": "Stellar public key (`G...`)."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SignupSources": {
+        "type": "object",
+        "required": [
+          "total_users",
+          "last_30_days",
+          "answered",
+          "heard_about",
+          "utm_source",
+          "utm_campaign",
+          "referrer",
+          "landing_path",
+          "daily"
+        ],
+        "properties": {
+          "answered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            },
+            "description": "Sign-ups per day for the last 30 days (days with none are omitted)."
+          },
+          "heard_about": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            }
+          },
+          "landing_path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            }
+          },
+          "last_30_days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "referrer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            }
+          },
+          "total_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "utm_campaign": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            }
+          },
+          "utm_source": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            }
+          }
+        }
+      },
+      "Signups": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SignupSources"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceCount": {
+        "type": "object",
+        "description": "One row of a \"where sign-ups come from\" breakdown.",
+        "required": [
+          "value",
+          "users"
+        ],
+        "properties": {
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "Subjects": {
+        "type": "object",
+        "required": [
+          "success",
+          "kind",
+          "subjects"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`contract` or `asset`."
+          },
+          "subjects": {
+            "type": "array",
+            "items": {},
+            "description": "Most active first."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Table": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "columns"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Traction": {
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "report": {
+            "description": "Present unless `signed=true`."
+          },
+          "signed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SignedReport",
+                "description": "Present with `signed=true`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "profile_picture": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wallet_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "csrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Required on POST, PUT, PATCH and DELETE when a session cookie is sent: the value of the readable `blocra_csrf` cookie."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-blocra_session",
+        "description": "HttpOnly session cookie set after Google or GitHub sign-in (`blocra_session` on plain-HTTP development servers)."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Liveness"
+    },
+    {
+      "name": "auth",
+      "description": "Sign-in state"
+    },
+    {
+      "name": "query",
+      "description": "Read-only SQL over stored on-chain data"
+    },
+    {
+      "name": "reports",
+      "description": "Traction reports and their signatures"
+    },
+    {
+      "name": "contracts",
+      "description": "Smart contract interfaces, calls, events and activity"
+    },
+    {
+      "name": "network",
+      "description": "Stored ledgers"
+    },
+    {
+      "name": "admin",
+      "description": "Admins only"
+    }
+  ]
+}

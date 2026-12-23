@@ -30,7 +30,17 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 }
 
 /// GET /api/attestation/key: the public key reports are signed with.
-async fn signing_key(attestor: web::Data<Attestor>) -> HttpResponse {
+/// The public key reports are signed with.
+#[utoipa::path(
+    get,
+    path = "/api/attestation/key",
+    tag = "reports",
+    responses(
+        (status = 200, description = "BlocRA's report signing key", body = crate::routes::openapi::SigningKey),
+        (status = 503, description = "This server does not sign reports", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn signing_key(attestor: web::Data<Attestor>) -> HttpResponse {
     match attestor.signer() {
         Some(signer) => HttpResponse::Ok().json(json!({
             "success": true, "algorithm": "ed25519", "signer": signer,
@@ -42,13 +52,20 @@ async fn signing_key(attestor: web::Data<Attestor>) -> HttpResponse {
     }
 }
 
-#[derive(Deserialize)]
-struct SubjectsQuery {
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct SubjectsQuery {
+    /// `contract` (default) or `asset`.
     kind: Option<String>,
+    /// The last N days (1 to the report maximum). Give either `days`, `range` or `from`/`to`.
     days: Option<i64>,
+    /// `today`, `7d`, `2w`, `1m`, `1y`, `all`, ...
     range: Option<String>,
+    /// Start date, `YYYY-MM-DD` (UTC).
     from: Option<String>,
+    /// End date, `YYYY-MM-DD` (UTC); defaults to today.
     to: Option<String>,
+    /// How many to return (default 20).
     limit: Option<i64>,
 }
 
@@ -97,7 +114,17 @@ fn failure(e: AppError) -> HttpResponse {
 }
 
 /// GET /api/reports/subjects?kind=contract|asset&days=7&limit=20
-async fn subjects(store: web::Data<Analytics>, q: web::Query<SubjectsQuery>) -> HttpResponse {
+#[utoipa::path(
+    get,
+    path = "/api/reports/subjects",
+    tag = "reports",
+    params(SubjectsQuery),
+    responses(
+        (status = 200, description = "The most active contracts or assets in the period", body = crate::routes::openapi::Subjects),
+        (status = 400, description = "Invalid period", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn subjects(store: web::Data<Analytics>, q: web::Query<SubjectsQuery>) -> HttpResponse {
     let kind = match q.kind.as_deref().unwrap_or("contract") {
         "asset" => "asset",
         _ => "contract",
@@ -112,14 +139,22 @@ async fn subjects(store: web::Data<Analytics>, q: web::Query<SubjectsQuery>) -> 
     }
 }
 
-#[derive(Deserialize)]
-struct TractionQuery {
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct TractionQuery {
+    /// A contract id (`C...`), `XLM`, or an asset as `CODE:ISSUER`.
     subject: String,
+    /// The last N days (1 to the report maximum). Give either `days`, `range` or `from`/`to`.
     days: Option<i64>,
+    /// `today`, `7d`, `2w`, `1m`, `1y`, `all`, ...
     range: Option<String>,
+    /// Start date, `YYYY-MM-DD` (UTC).
     from: Option<String>,
+    /// End date, `YYYY-MM-DD` (UTC); defaults to today.
     to: Option<String>,
+    /// Only `stellar` today.
     chain: Option<String>,
+    /// `true`: return the report signed by this server (`signed`) instead of `report`.
     signed: Option<bool>,
     /// Comma-separated relayer accounts the project runs.
     relayers: Option<String>,
@@ -130,7 +165,19 @@ struct TractionQuery {
 ///
 /// With signed=true the response is `{success, signed: {report_json, attestation}}`,
 /// where attestation is BlocRA's Ed25519 signature over report_json.
-async fn traction(
+#[utoipa::path(
+    get,
+    path = "/api/reports/traction",
+    tag = "reports",
+    params(TractionQuery),
+    responses(
+        (status = 200, description = "The traction report, or the signed envelope with `signed=true`", body = crate::routes::openapi::Traction),
+        (status = 400, description = "Invalid subject, chain or period", body = crate::routes::openapi::Failure),
+        (status = 404, description = "Nothing stored for this subject", body = crate::routes::openapi::Failure),
+        (status = 503, description = "`signed=true` but this server has no signing key", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn traction(
     store: web::Data<Analytics>,
     stellar: web::Data<StellarService>,
     attestor: web::Data<Attestor>,

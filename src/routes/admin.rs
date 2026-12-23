@@ -106,7 +106,18 @@ async fn get_feedback(pool: web::Data<DbPool>, req: HttpRequest, query: web::Que
 }
 
 /// GET /api/admin/signups: where sign-ups come from.
-async fn get_signups(pool: web::Data<DbPool>, req: HttpRequest) -> HttpResponse {
+#[utoipa::path(
+    get,
+    path = "/api/admin/signups",
+    tag = "admin",
+    security(("session" = [])),
+    responses(
+        (status = 200, description = "Sign-up sources (admins only)", body = crate::routes::openapi::Signups),
+        (status = 401, description = "Not signed in", body = crate::routes::openapi::Failure),
+        (status = 403, description = "Signed in, but not an admin", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn get_signups(pool: web::Data<DbPool>, req: HttpRequest) -> HttpResponse {
     use actix_web::ResponseError;
     match admin_handler::signup_sources(&pool, &req).await {
         Ok(data) => HttpResponse::Ok().json(serde_json::json!({ "success": true, "data": data })),

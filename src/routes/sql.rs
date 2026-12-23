@@ -15,7 +15,13 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 }
 
 /// GET /api/query/schema: tables, columns and how much data is stored.
-async fn schema(analytics: web::Data<Analytics>) -> HttpResponse {
+#[utoipa::path(
+    get,
+    path = "/api/query/schema",
+    tag = "query",
+    responses((status = 200, description = "Tables, columns and stored coverage per chain", body = crate::routes::openapi::QuerySchema))
+)]
+pub(crate) async fn schema(analytics: web::Data<Analytics>) -> HttpResponse {
     let tables: Vec<_> = TABLES
         .iter()
         .map(|(name, description, cols)| {
@@ -32,13 +38,25 @@ async fn schema(analytics: web::Data<Analytics>) -> HttpResponse {
     }
 }
 
-#[derive(Deserialize)]
-struct RunRequest {
+#[derive(Deserialize, utoipa::ToSchema)]
+pub(crate) struct RunRequest {
+    /// One read-only SELECT (or WITH ... SELECT). At most 1000 rows come back.
+    #[schema(example = "SELECT block_number, transaction_count FROM blocks ORDER BY block_number DESC LIMIT 5")]
     sql: String,
 }
 
 /// POST /api/query/run {sql}: read-only SQL, at most 1000 rows.
-async fn run(analytics: web::Data<Analytics>, body: web::Json<RunRequest>) -> HttpResponse {
+#[utoipa::path(
+    post,
+    path = "/api/query/run",
+    tag = "query",
+    request_body = RunRequest,
+    responses(
+        (status = 200, description = "Rows; `truncated` is true when the 1000-row limit cut the result", body = crate::routes::openapi::QueryRun),
+        (status = 400, description = "Not read-only, invalid SQL or timed out", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn run(analytics: web::Data<Analytics>, body: web::Json<RunRequest>) -> HttpResponse {
     match analytics.run_query(&body.sql).await {
         Ok(result) => {
             let mut v = serde_json::to_value(result).unwrap_or_default();

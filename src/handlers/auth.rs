@@ -14,7 +14,7 @@ pub struct UpdateProfilePayload {
     pub profile_picture: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct Identity {
     pub provider: String,
     pub subject: String,
@@ -23,7 +23,7 @@ pub struct Identity {
     pub created_at: i64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct Me {
     pub user: UserResponse,
     pub identities: Vec<Identity>,

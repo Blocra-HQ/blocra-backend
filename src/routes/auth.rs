@@ -51,7 +51,14 @@ fn to_sign_in(code: &str) -> HttpResponse {
         .finish()
 }
 
-async fn providers() -> HttpResponse {
+/// Which sign-in providers this server has credentials for.
+#[utoipa::path(
+    get,
+    path = "/api/auth/providers",
+    tag = "auth",
+    responses((status = 200, description = "Configured providers", body = crate::routes::openapi::Providers))
+)]
+pub(crate) async fn providers() -> HttpResponse {
     ok(serde_json::json!({
         "success": true,
         "google": oauth::Provider::Google.configured(),
@@ -138,7 +145,13 @@ async fn callback(pool: web::Data<DbPool>, req: HttpRequest, path: web::Path<Str
 
 /// Signed out is a normal state, not an error: `data` is null (so browsers
 /// don't log a failed request on every visit).
-async fn me(pool: web::Data<DbPool>, req: HttpRequest) -> HttpResponse {
+#[utoipa::path(
+    get,
+    path = "/api/auth/me",
+    tag = "auth",
+    responses((status = 200, description = "The signed-in account, or `data: null` when signed out", body = crate::routes::openapi::MeEnvelope))
+)]
+pub(crate) async fn me(pool: web::Data<DbPool>, req: HttpRequest) -> HttpResponse {
     if session::current(&req).is_none() {
         return ok(serde_json::json!({ "success": true, "data": null }));
     }
