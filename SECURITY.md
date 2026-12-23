@@ -1,0 +1,57 @@
+# Security
+
+BlocRA is in beta. It runs on Stellar testnet for anything that writes or pays, and it only reads mainnet.
+
+## Reporting a problem
+
+Report it privately through GitHub's **Report a vulnerability** button on the Security tab of the affected repository in the `Blocra-HQ` organisation. If that button is missing, open an issue asking for a private contact, and leave the details out of it.
+
+Please include:
+- what you found;
+- how to reproduce it;
+- what an attacker could do with it.
+
+We aim to reply within 3 working days.
+
+## What is in place (Step 3)
+
+| Area | Control |
+|------|---------|
+| Sign-in | Google or GitHub only, via the OAuth authorization code flow with **PKCE (S256)** and a one-time `state` (10-minute life, deleted when used), following RFC 9700. No passwords are stored. |
+| Account linking | Each Google/GitHub identity belongs to exactly one account. A verified email joins only an account whose email is also verified. An unverified holder of the same email is released, which blocks pre-account hijacking. Linking another provider needs an active session. The last sign-in method can't be unlinked. |
+| Sessions | Random token (two v4 UUIDs, 244 random bits) in an **HttpOnly** cookie (`__Host-` prefix and `Secure` over HTTPS, `SameSite=Lax`, 30 days). The server keeps only a peppered SHA-256 hash of the token. Sign-out revokes the session on the server. |
+| CSRF | Double-submit token: a readable `SameSite=Strict` cookie must match the `X-CSRF-Token` header on every unsafe request that carries a session. Unsafe requests from origins other than the site's own are refused (403). |
+| CORS | Only the site's own origins (`PUBLIC_URL`, `CORS_ORIGIN`). Never `*` with credentials. |
+| Headers | API: `default-src 'none'` CSP, `frame-ancestors 'none'`, nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, COOP, HSTS over HTTPS. Site: CSP with `script-src 'self'`, no inline scripts, `object-src 'none'`, `frame-ancestors 'none'`, plus HSTS. |
+| Roles | Admins come only from the server's `ADMIN_EMAILS` and must have a verified email. Admin endpoints answer 403 to everyone else. The shared admin password was removed. |
+| SQL | User and AI queries run on a separate SQLite connection opened **read-only** with `query_only`. They have a time limit (the query is interrupted with `sqlite3_interrupt`) and a 1,000-row cap. Every dynamically built SQL string in the code is marked and was reviewed by hand. |
+| AI | Requires sign-in and has its own rate limit. It has no tools that write. Any SQL it suggests runs only through the read-only, time-limited path. |
+| Rate limits | Per client IP and route group, every 15 minutes: sign-in 30, AI 60, queries 300, everything else 1,000. Behind a proxy, `X-Forwarded-For` is trusted only when `TRUST_PROXY` is set, and only its rightmost hop. |
+| Errors | Database and internal errors are logged on the server. Clients get a generic message. |
+| Uploads | Profile pictures get random file names, have size and type checked, and replace the previous picture. |
+| Supply chain | Backend `cargo audit` with warnings denied. Frontend `npm ci --ignore-scripts` and `npm audit`. gitleaks on every push, pinned to a checksum-verified release. All GitHub Actions pinned to commit SHAs with read-only permissions. 33 unused npm packages and 7 unused crates removed. Backend advisories went from 29 to 0. |
+| Secrets | Only `.env.example` files with empty values are committed. Signing keys come from `stellar keys` identities or environment variables and are never logged. |
+
+## Planned (Steps 4–5)
+
+- Data-source credentials encrypted with **AES-256-GCM**, using a key from the environment and a fresh nonce per secret.
+- **API keys** stored as hashes, shown once, scoped and revocable.
+- **SSRF blocking** for REST and Postgres sources: https only; private, loopback, link-local and metadata addresses refused after DNS resolution; no redirects to them.
+- **Audit log** of sign-ins, linking, key creation, source changes and report publishing.
+
+## Known and accepted
+
+These are written down here on purpose so nobody discovers them by surprise.
+
+1. **Alchemy API key in the frontend.**
+   - Where: `src/services/AlchemyTransactionFetcher.ts`.
+   - It is a hard-coded key for the optional EVM chains. The owner decided to keep the file unchanged during Full Orbit.
+   - Mitigation: it is only loaded when other chains are switched on (`VITE_ENABLED_CHAINS`), so a Stellar-only build never downloads it.
+   - It is in git history and in older live bundles. **The owner should revoke it in the Alchemy dashboard.** gitleaks ignores exactly this one finding.
+2. **Old admin password in git history.** The deleted `AdminRoute.tsx` held a hard-coded admin email and password, and they remain in the repository's history. They no longer grant anything, because admin access now depends on `ADMIN_EMAILS` plus a verified sign-in. **If that password is used anywhere else, change it.**
+3. **`chrono` (RUSTSEC-2026-0543, unmaintained).** This is an "unmaintained" notice, not a vulnerability. sqlx needs chrono and there is no drop-in replacement yet. Only this ID is ignored in `cargo audit`.
+4. **`connect-src https:` in the site CSP.** The browser reads public Stellar RPC and Horizon endpoints directly, and the user can choose which ones. Scripts are still limited to the site's own origin, so a third-party script can't be loaded.
+
+## Disclosure
+
+Fixes go on `full-orbit` and are recorded here under "What is in place".
