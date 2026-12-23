@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse, Responder, HttpRequest};
+use actix_web::{web, HttpResponse, Responder, HttpRequest, ResponseError};
 use crate::{handlers::admin as admin_handler, db::DbPool};
 use serde::Deserialize;
 
@@ -26,10 +26,7 @@ async fn get_dashboard(
             "success": true,
             "data": dashboard
         })),
-        Err(e) => HttpResponse::Unauthorized().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
@@ -42,10 +39,7 @@ async fn get_all_users(
             "success": true,
             "data": users
         })),
-        Err(e) => HttpResponse::Unauthorized().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
@@ -60,10 +54,7 @@ async fn get_user_activity(
             "success": true,
             "data": activity
         })),
-        Err(e) => HttpResponse::Unauthorized().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
@@ -83,10 +74,7 @@ async fn get_query_logs(
             "success": true,
             "data": logs
         })),
-        Err(e) => HttpResponse::Unauthorized().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
@@ -97,11 +85,11 @@ struct FeedbackQuery {
 
 async fn get_feedback(pool: web::Data<DbPool>, req: HttpRequest, query: web::Query<FeedbackQuery>) -> impl Responder {
     if let Err(e) = admin_handler::require_admin(&pool, &req).await {
-        return HttpResponse::Unauthorized().json(serde_json::json!({ "success": false, "message": e.to_string() }));
+        return e.error_response();
     }
     match crate::handlers::feedback::list_feedback(&pool, query.limit.unwrap_or(100)).await {
         Ok(entries) => HttpResponse::Ok().json(serde_json::json!({ "success": true, "data": entries })),
-        Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({ "success": false, "message": e.to_string() })),
+        Err(e) => e.error_response(),
     }
 }
 

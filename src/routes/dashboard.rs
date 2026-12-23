@@ -1,4 +1,5 @@
-use actix_web::{web, HttpResponse, Responder};
+use actix_web::{web, HttpResponse, Responder, ResponseError};
+use crate::errors::AppError;
 use crate::{handlers::dashboard as dashboard_handler, db::DbPool, services::stellar::StellarService, services::chains, services::analytics::{self, Analytics}, services::collector};
 #[cfg(feature = "multichain")]
 use crate::{handlers::multichain, services::chains::ChainRpc, services::starknet::StarknetRpc};
@@ -40,20 +41,14 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 async fn get_dashboard_data(pool: web::Data<DbPool>, req: actix_web::HttpRequest) -> impl Responder {
     match dashboard_handler::get_dashboard_data(&pool, &req).await {
         Ok(data) => HttpResponse::Ok().json(data),
-        Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
 async fn get_analytics(pool: web::Data<DbPool>) -> impl Responder {
     match dashboard_handler::get_analytics(&pool).await {
         Ok(analytics) => HttpResponse::Ok().json(analytics),
-        Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
@@ -117,10 +112,7 @@ async fn get_blockchain_stats(
             }
             HttpResponse::Ok().json(stats)
         }
-        Err(e) => HttpResponse::BadGateway().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        })),
+        Err(e) => e.error_response(),
     }
 }
 
@@ -142,15 +134,12 @@ pub(crate) async fn get_history(store: web::Data<Analytics>, query: web::Query<H
         return chain_not_enabled(chain_id);
     }
     let limit = query.limit.unwrap_or(60).clamp(1, 500);
-    match store.history(chain_id, limit).await {
+    match store.history(chain_id, limit).await.map_err(AppError::DatabaseError) {
         Ok(points) => HttpResponse::Ok().json(serde_json::json!({
             "success": true,
             "chain": chain_id,
             "points": points
         })),
-        Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        })),
+        Err(e) => e.error_response(),
     }
 }

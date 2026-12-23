@@ -28,7 +28,12 @@ fn require_sign_in(req: &HttpRequest) -> Option<HttpResponse> {
 
 fn error(e: AiError) -> HttpResponse {
     log::warn!("AI request failed: {e}");
-    let body = json!({ "success": false, "message": e.to_string() });
+    // Upstream errors can carry the provider's own response text; keep it in the log.
+    let message = match &e {
+        AiError::Upstream(_) => "The AI provider did not answer. Try again in a moment.".to_string(),
+        other => other.to_string(),
+    };
+    let body = json!({ "success": false, "message": message });
     match e {
         AiError::NotConfigured => HttpResponse::ServiceUnavailable().json(body),
         AiError::BadRequest(_) => HttpResponse::BadRequest().json(body),

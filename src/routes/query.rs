@@ -14,10 +14,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 async fn list_saved_queries(pool: web::Data<DbPool>, req: actix_web::HttpRequest) -> impl Responder {
     match query_handler::list_saved_queries(&pool, &req).await {
         Ok(queries) => HttpResponse::Ok().json(queries),
-        Err(e) => HttpResponse::InternalServerError().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
@@ -28,10 +25,7 @@ async fn save_query(
 ) -> impl Responder {
     match query_handler::save_query(&pool, &req, payload.into_inner()).await {
         Ok(query) => HttpResponse::Created().json(query),
-        Err(e) => HttpResponse::BadRequest().json(serde_json::json!({
-            "success": false,
-            "message": e.to_string()
-        }))
+        Err(e) => e.error_response()
     }
 }
 
