@@ -27,7 +27,7 @@ We aim to reply within 3 working days.
 | SQL | User and AI queries run on a separate SQLite connection opened **read-only** with `query_only`. They have a time limit (the query is interrupted with `sqlite3_interrupt`) and a 1,000-row cap. Every dynamically built SQL string in the code is marked and was reviewed by hand. |
 | AI | Requires sign-in and has its own rate limit. It has no tools that write. Any SQL it suggests runs only through the read-only, time-limited path. |
 | Rate limits | Per client IP and route group, every 15 minutes: sign-in 30, AI 60, queries 300, everything else 1,000. Behind a proxy, `X-Forwarded-For` is trusted only when `TRUST_PROXY` is set, and only its rightmost hop. |
-| Errors | Database and internal errors are logged on the server. Clients get a generic message. |
+| Errors | Database, internal and AI-provider errors are logged on the server. Clients get a generic message with the correct status (403, 404, 500, 502). |
 | Uploads | Profile pictures get random file names, have size and type checked, and replace the previous picture. |
 | Supply chain | Backend `cargo audit` with warnings denied. Frontend `npm ci --ignore-scripts` and `npm audit`. gitleaks on every push, pinned to a checksum-verified release. All GitHub Actions pinned to commit SHAs with read-only permissions. 33 unused npm packages and 7 unused crates removed. Backend advisories went from 29 to 0. |
 | Secrets | Only `.env.example` files with empty values are committed. Signing keys come from `stellar keys` identities or environment variables and are never logged. |
@@ -50,7 +50,8 @@ These are written down here on purpose so nobody discovers them by surprise.
    - It is in git history and in older live bundles. **The owner should revoke it in the Alchemy dashboard.** gitleaks ignores exactly this one finding.
 2. **Old admin password in git history.** The deleted `AdminRoute.tsx` held a hard-coded admin email and password, and they remain in the repository's history. They no longer grant anything, because admin access now depends on `ADMIN_EMAILS` plus a verified sign-in. **If that password is used anywhere else, change it.**
 3. **`chrono` (RUSTSEC-2026-0543, unmaintained).** This is an "unmaintained" notice, not a vulnerability. sqlx needs chrono and there is no drop-in replacement yet. Only this ID is ignored in `cargo audit`.
-4. **`connect-src https:` in the site CSP.** The browser reads public Stellar RPC and Horizon endpoints directly, and the user can choose which ones. Scripts are still limited to the site's own origin, so a third-party script can't be loaded.
+4. **Five moderate npm advisories.** Four are in build tooling only (`glob`, `minimatch`, `sucrase`), and one is `semver` under the Freighter/Varial API package. None of them reaches the code users run. CI fails on high or critical (`npm audit --omit=dev --audit-level=high`). There are now 0 high or critical, down from 2 critical and 14 high: jspdf moved to 4.x, react-router to 7.x, and axios is forced to a fixed version through `overrides`.
+5. **`connect-src https:` in the site CSP.** The browser reads public Stellar RPC and Horizon endpoints directly, and the user can choose which ones. Scripts are still limited to the site's own origin, so a third-party script can't be loaded.
 
 ## Disclosure
 
