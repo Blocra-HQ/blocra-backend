@@ -350,8 +350,13 @@ def main():
                 check("recipe: other user's PATCH is 404", s == 404, s)
                 s, _, _ = call("POST", f"/api/projects/{pid}/recipes/{rid}/run", b, body={})
                 check("recipe: other user's run is 404", s == 404, s)
+                s, _, _ = call("DELETE", f"/api/projects/{pid}/recipes/{rid}", b)
+                check("recipe: other user's DELETE is 404", s == 404, s)
+                s, _, _ = call("GET", f"/api/projects/{pid}/recipes", b)
+                check("recipe: other user's list is 404", s == 404, s)
             else:
-                pending("recipe isolation (create shape)")
+                print(f"note  recipe create answered {s}: {str(body)[:200]}")
+                pending("recipe isolation (couldn't create a recipe on an events source)")
 
     # --- Step 5: proof reports and share links ----------------------------
     s, _, body = call("GET", "/api/proof-reports/1", b)
