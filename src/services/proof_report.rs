@@ -211,6 +211,11 @@ pub struct Coverage {
     pub payments_recorded: i64,
     pub reconciliation_truncated: bool,
     pub hash_lookups_skipped: usize,
+    /// Unrecorded payments count from here (RFC 3339): the project's first
+    /// app event or source, whichever is earlier.
+    pub reporting_started_at: Option<String>,
+    /// Payments received before reporting began (not counted as unrecorded).
+    pub settlements_before_reporting: usize,
 }
 
 pub struct Context<'a> {
@@ -311,18 +316,16 @@ async fn onchain(store: &SqlitePool, subjects: &[String], from: &str, to: &str) 
     Ok(OnChain { active, calls, failed })
 }
 
-/// (events, payment events) recorded in [from, to).
+/// (events, recorded payments) in [from, to); payments are counted per order.
 async fn recorded_counts(db: &SqlitePool, project: i64, from: i64, to: i64) -> Result<(i64, i64), AppError> {
-    let r: (i64, Option<i64>) = sqlx::query_as(
-        "SELECT COUNT(*), SUM(CASE WHEN tx_hash IS NOT NULL OR amount IS NOT NULL THEN 1 ELSE 0 END)
-         FROM app_events WHERE project_id = ? AND occurred_at >= ? AND occurred_at < ?",
-    )
-    .bind(project)
-    .bind(from)
-    .bind(to)
-    .fetch_one(db)
-    .await?;
-    Ok((r.0, r.1.unwrap_or(0)))
+    let events: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM app_events WHERE project_id = ? AND occurred_at >= ? AND occurred_at < ?")
+        .bind(project)
+        .bind(from)
+        .bind(to)
+        .fetch_one(db)
+        .await?;
+    let payments = recorded_payments(db, project, from, to).await?.len() as i64;
+    Ok((events, payments))
 }
 
 fn day_list(from: &str, to: &str) -> Vec<String> {
@@ -478,9 +481,8 @@ pub async fn build(
             daily_chain.insert(d, (a, c, f));
         }
     }
-    let daily_events: HashMap<String, (i64, i64)> = sqlx::query_as::<_, (String, i64, i64)>(
-        "SELECT date(occurred_at, 'unixepoch'), COUNT(*), SUM(CASE WHEN tx_hash IS NOT NULL OR amount IS NOT NULL THEN 1 ELSE 0 END)
-         FROM app_events WHERE project_id = ? AND occurred_at >= ? AND occurred_at < ? GROUP BY 1",
+    let mut daily_events: HashMap<String, (i64, i64)> = sqlx::query_as::<_, (String, i64)>(
+        "SELECT date(occurred_at, 'unixepoch'), COUNT(*) FROM app_events WHERE project_id = ? AND occurred_at >= ? AND occurred_at < ? GROUP BY 1",
     )
     .bind(pid)
     .bind(cur_from)
@@ -488,8 +490,13 @@ pub async fn build(
     .fetch_all(ctx.db)
     .await?
     .into_iter()
-    .map(|(d, e, p)| (d, (e, p)))
+    .map(|(d, e)| (d, (e, 0)))
     .collect();
+    // Recorded payments per day: one per order, on the day it was first recorded.
+    let recorded = recorded_payments(ctx.db, pid, cur_from, cur_to).await?;
+    for r in &recorded {
+        daily_events.entry(day_of(r.at)).or_default().1 += 1;
+    }
 
     // New accounts: first seen in all collected data during the period.
     let new_accounts: i64 = if has_chain {
@@ -508,7 +515,7 @@ pub async fn build(
     };
 
     // Reconciliation.
-    let recorded = recorded_payments(ctx.db, pid, cur_from, cur_to).await?;
+    let since = reporting_start(ctx.db, pid).await?;
     let mut notes: Vec<String> = Vec::new();
     let mut fetched = reconcile::Fetched::default();
     if ctx.online && (!accounts.is_empty() || recorded.iter().any(|r| r.tx_hash.is_some())) {
@@ -522,7 +529,15 @@ pub async fn build(
         notes.push("Settlement was not checked on the network for this report.".into());
     }
     let rec = (!recorded.is_empty() || !fetched.settled.is_empty())
-        .then(|| reconcile::reconcile(&recorded, &fetched.settled, &ctx.stellar.network));
+        .then(|| reconcile::reconcile(&recorded, &fetched.settled, &ctx.stellar.network, since));
+    let before_reporting = rec.as_ref().map(|r| r.before_reporting).unwrap_or(0);
+    if let Some(r) = rec.as_ref().filter(|r| r.before_reporting > 0) {
+        notes.push(format!(
+            "{} payments received before the project started reporting ({}) are not counted as unrecorded.",
+            r.before_reporting,
+            r.reporting_started_at.clone().unwrap_or_default()
+        ));
+    }
 
     let mut sections = vec![
         comparison_section(&cmp, period, has_chain),
@@ -663,6 +678,8 @@ pub async fn build(
             payments_recorded: cur.payments,
             reconciliation_truncated: fetched.truncated,
             hash_lookups_skipped: fetched.lookups_skipped,
+            reporting_started_at: since.and_then(|t| chrono::DateTime::from_timestamp(t, 0)).map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
+            settlements_before_reporting: before_reporting,
         },
     })
 }
@@ -808,11 +825,11 @@ fn trends_section(
     }
 }
 
-/// App events in [from, to) that look like payments (a tx hash or amount).
-async fn recorded_payments(db: &SqlitePool, project: i64, from: i64, to: i64) -> Result<Vec<Recorded>, AppError> {
-    type Row = (i64, String, i64, Option<String>, Option<String>, Option<String>, Option<String>, String);
+/// Payment-like app events (a tx hash or amount) in [from, to).
+async fn payment_events(db: &SqlitePool, project: i64, from: i64, to: i64) -> Result<Vec<reconcile::AppEvent>, AppError> {
+    type Row = (i64, String, String, i64, Option<String>, Option<String>, Option<String>, Option<String>, String);
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT id, name, occurred_at, account, tx_hash, amount, asset, properties FROM app_events
+        "SELECT id, name, idempotency_key, occurred_at, account, tx_hash, amount, asset, properties FROM app_events
          WHERE project_id = ? AND occurred_at >= ? AND occurred_at < ? AND (tx_hash IS NOT NULL OR amount IS NOT NULL)
          ORDER BY occurred_at, id LIMIT 20000",
     )
@@ -823,11 +840,39 @@ async fn recorded_payments(db: &SqlitePool, project: i64, from: i64, to: i64) ->
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(id, name, at, account, tx_hash, amount, asset, props)| {
-            let props: Value = serde_json::from_str(&props).unwrap_or(Value::Null);
-            Recorded { event_id: id, name, at, account, tx_hash, amount, asset, memo: props["memo"].as_str().map(str::to_string) }
+        .map(|(id, name, idempotency_key, at, account, tx_hash, amount, asset, props)| reconcile::AppEvent {
+            id,
+            name,
+            idempotency_key,
+            at,
+            account,
+            tx_hash,
+            amount,
+            asset,
+            properties: serde_json::from_str(&props).unwrap_or(Value::Null),
         })
         .collect())
+}
+
+/// Recorded payments in [from, to): one per order (see reconcile::group_events).
+async fn recorded_payments(db: &SqlitePool, project: i64, from: i64, to: i64) -> Result<Vec<Recorded>, AppError> {
+    Ok(reconcile::group_events(&payment_events(db, project, from, to).await?))
+}
+
+/// When the project started reporting: its first app event or its first
+/// source, whichever is earlier.
+async fn reporting_start(db: &SqlitePool, project: i64) -> Result<Option<i64>, AppError> {
+    let (e, s): (Option<i64>, Option<i64>) = sqlx::query_as(
+        "SELECT (SELECT MIN(occurred_at) FROM app_events WHERE project_id = ?), (SELECT MIN(created_at) FROM project_sources WHERE project_id = ?)",
+    )
+    .bind(project)
+    .bind(project)
+    .fetch_one(db)
+    .await?;
+    Ok(match (e, s) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    })
 }
 
 /// Sign-ups → wallet connected → first on-chain transaction, as a cohort
@@ -881,7 +926,7 @@ async fn funnel(
     let connected: Vec<String> = signups.iter().filter_map(|k| wallet_of.get(k).cloned()).collect::<HashSet<_>>().into_iter().collect();
     let mut transacted: HashSet<String> = HashSet::new();
     if let Some(r) = rec {
-        for it in r.records.iter().filter(|x| x.bucket == "matched") {
+        for it in r.records.iter().filter(|x| x.bucket == "matched" || x.bucket == "mismatch") {
             if let Some(a) = &it.account {
                 transacted.insert(a.to_ascii_uppercase());
             }
@@ -1130,18 +1175,20 @@ pub fn methodology(notes: Vec<String>, testnet: bool) -> Methodology {
             "Periods are UTC calendar quarters, months or years (or the dates given); changes compare with the period just before.".into(),
             "On-chain: every Stellar ledger BlocRA collects from Horizon, for the contracts and assets connected to the project. An account is active on a day when it signed or sent a call or payment for one of them.".into(),
             "App events: what the project's backend sent to BlocRA (SDK or API), by the time they occurred. An event with a transaction hash or amount is a recorded payment.".into(),
-            "Reconciliation matches each recorded payment to the network by transaction hash, then memo and amount, then account and amount within a day.".into(),
+            "Recorded payments are counted per order: events sharing an order_id (or payment_id, invoice_id, or the order in the idempotency key), such as order_created then payment_settled, are one payment.".into(),
+            "Reconciliation matches each recorded payment to the network by transaction hash, then memo, then account and amount within a day; one transaction matches one record. A payment that settled for a different amount than owed (expected_amount, or the order amount) is underpaid / amount mismatch.".into(),
             format!("The funnel follows users who signed up in the period ({}), connected a wallet ({}) and transacted on-chain, joined by user_id or account.", SIGNUP_EVENTS.join(", "), WALLET_EVENTS.join(", ")),
             "Retention groups accounts by the week (month, for periods over 92 days) they were first seen in all collected data.".into(),
             "Ecosystem rank compares active accounts with every contract or asset of the same kind active in the period.".into(),
         ],
         excluded: vec![
             "App events outside the period, and on-chain activity of contracts or assets not connected to the project.".into(),
+            "Payments received before the project started reporting (its first app event or source): they are listed in coverage, not as unrecorded.".into(),
             "Days without collected ledgers: they are gaps, not zeros.".into(),
         ],
         unknown: vec![
             "Users who never connect a wallet can't be seen on-chain.".into(),
-            "Unrecorded payments are only found for the project's connected accounts; contract calls are matched by transaction hash.".into(),
+            "Unrecorded payments are only found among payments received by the project's accounts; contract calls are matched by transaction hash.".into(),
             "Ledgers BlocRA did not collect (see coverage).".into(),
         ],
         notes: {

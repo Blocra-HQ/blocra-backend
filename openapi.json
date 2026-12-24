@@ -6341,7 +6341,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "For recorded rows the amount owed; for unrecorded rows the amount paid."
           },
           "asset": {
             "type": [
@@ -6351,7 +6352,7 @@
           },
           "bucket": {
             "type": "string",
-            "description": "`matched`, `failed`, `missing` or `unrecorded`."
+            "description": "`matched`, `failed`, `missing`, `mismatch` or `unrecorded`."
           },
           "event_name": {
             "type": [
@@ -6364,7 +6365,7 @@
               "string",
               "null"
             ],
-            "description": "For matched rows: `tx_hash`, `memo_amount` or `account_amount`."
+            "description": "For matched rows: `tx_hash`, `memo` or `account_amount`."
           },
           "note": {
             "type": [
@@ -6379,12 +6380,26 @@
             ],
             "description": "RFC 3339, UTC."
           },
+          "order_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The order the record belongs to (`properties.order_id` or similar)."
+          },
           "record_id": {
             "type": [
               "string",
               "null"
             ],
             "description": "The app event's id; null for unrecorded payments."
+          },
+          "settled_amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The amount that settled on-chain, when known."
           },
           "tx_hash": {
             "type": [
@@ -6411,9 +6426,15 @@
           "narrative",
           "recorded",
           "settled",
-          "matched_by"
+          "matched_by",
+          "before_reporting"
         ],
         "properties": {
+          "before_reporting": {
+            "type": "integer",
+            "description": "Payments received before reporting began: not counted as unrecorded.",
+            "minimum": 0
+          },
           "buckets": {
             "type": "array",
             "items": {
@@ -6442,6 +6463,7 @@
           },
           "recorded": {
             "type": "integer",
+            "description": "Recorded payments (orders), after grouping.",
             "minimum": 0
           },
           "records": {
@@ -6451,8 +6473,16 @@
             },
             "description": "Drill-down rows, at most [`MAX_ITEMS`] per bucket (`count` is the full number)."
           },
+          "reporting_started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Unrecorded payments are counted from here (RFC 3339): when the project\nstarted reporting to BlocRA."
+          },
           "settled": {
             "type": "integer",
+            "description": "Payments that settled as recorded (matched) plus unrecorded ones.",
             "minimum": 0
           },
           "settled_pct": {
@@ -6461,11 +6491,11 @@
               "null"
             ],
             "format": "double",
-            "description": "Share of recorded payments that settled, %, or null with none recorded."
+            "description": "Share of recorded payments that settled in full, %, or null with none recorded."
           },
           "waterfall": {
             "$ref": "#/components/schemas/ChartSpec",
-            "description": "Recorded → failed → missing → unrecorded → settled."
+            "description": "Recorded → failed → missing → underpaid → unrecorded → settled in full."
           }
         }
       },
