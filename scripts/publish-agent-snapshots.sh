@@ -7,6 +7,8 @@
 #
 # API_BASE defaults to http://127.0.0.1:8080, IDENTITY to blocra-snapshots
 # (create it with: stellar keys generate blocra-snapshots --network testnet --fund).
+# Set PUBLIC_API to the public base URL serving these snapshots to store a
+# link in the registry record; without it no link is stored.
 # Testnet only: the network is fixed below.
 set -euo pipefail
 
@@ -16,9 +18,10 @@ NETWORK=testnet
 AUTHOR="$(stellar keys address "$ID")"
 
 json="$(curl -sf "$API/api/agent-payments/snapshots?limit=365")"
-REGISTRY="$(jq -r .registry_contract <<<"$json")"
+# Must match the backend's REPORT_REGISTRY_CONTRACT (default below).
+REGISTRY="${REPORT_REGISTRY_CONTRACT:-CD7UABTKAOO2EZ2A543GIIHQED6PPMIPK2NU47W5GKCRDJ26UPZ45CPW}"
 
-jq -c '.snapshots[] | select(.registry_tx_hash == null) | {day, payload_sha256}' <<<"$json" | while read -r s; do
+jq -c '.[] | select(.registry_tx_hash == null) | {day, payload_sha256}' <<<"$json" | while read -r s; do
   day="$(jq -r .day <<<"$s")"
   hash="$(jq -r .payload_sha256 <<<"$s")"
   echo "Publishing $day ($hash)"
@@ -26,7 +29,7 @@ jq -c '.snapshots[] | select(.registry_tx_hash == null) | {day, payload_sha256}'
   stellar contract invoke --id "$REGISTRY" --source "$ID" --network "$NETWORK" --send=yes -- \
     publish_report --author "$AUTHOR" --report_hash "$hash" \
     --title "Agent payments $day" --chain stellar --subject agent-payments \
-    --uri "$API/api/agent-payments/snapshots?day=$day" 2>"$log" >/dev/null || { cat "$log"; rm -f "$log"; exit 1; }
+    ${PUBLIC_API:+--uri "$PUBLIC_API/api/agent-payments/snapshots?day=$day"} 2>"$log" >/dev/null || { cat "$log"; rm -f "$log"; exit 1; }
   tx="$(grep -oE '[0-9a-f]{64}' "$log" | grep -v "$hash" | head -1)"
   rm -f "$log"
   echo "  tx $tx"
