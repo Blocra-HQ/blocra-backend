@@ -519,6 +519,814 @@
         }
       }
     },
+    "/api/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List your projects.",
+        "operationId": "list_projects",
+        "responses": {
+          "200": {
+            "description": "Your projects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create a project.",
+        "operationId": "create_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "One of your projects.",
+        "operationId": "get_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Delete a project and everything in it: sources, their rows and events, keys and recipes.",
+        "operationId": "delete_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Change a project's name, description, logo or repo. Send only the fields to change; null clears.",
+        "operationId": "update_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/keys": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "A project's API keys (never the keys themselves).",
+        "operationId": "list_keys",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create an API key. The key is in `token`, shown this once.",
+        "operationId": "create_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created; copy `token` now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewKeyEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name, kind, scopes or expiry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/keys/{kid}": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Revoke an API key. Requests with it answer 401 from now on.",
+        "operationId": "revoke_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "kid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "A project's sources. Secrets are never included; `has_secret` says whether one is stored.",
+        "operationId": "list_sources",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Add a source. Settings are checked for shape here; connecting and testing is a separate step.",
+        "operationId": "create_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSource"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Secret-bearing sources are off: the server has no credentials key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "One source.",
+        "operationId": "get_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Delete a source and all its data (uploaded rows, events, recipes).",
+        "operationId": "delete_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/verify": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Finish owner verification.",
+        "description": "Contracts and assets: send `{challenge_id, signature}`. GitHub: send `{}`;\nyour linked GitHub account must own the repo or be a public member of the\norganisation that owns it (GitHub's public API; private memberships and\ncollaborators can't be seen without a token, so they don't count).",
+        "operationId": "verify_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Verified; the source with verified_at",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad, expired or used challenge, or wrong signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "GitHub account has no access to the repo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/verify/challenge": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Start owner verification for a contract or asset source: returns the account that must sign and the message.",
+        "description": "The account is the contract's stored admin (an `Admin` key in its storage) or the asset's issuer.",
+        "operationId": "verify_challenge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sign `message` with `account`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyChallenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "This source can't be verified by signature, with the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not yours or no such source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/query/run": {
       "post": {
         "tags": [
@@ -796,10 +1604,229 @@
           }
         }
       }
+    },
+    "/api/v1/events": {
+      "post": {
+        "tags": [
+          "public api"
+        ],
+        "summary": "Send events (scope `events:write`).",
+        "description": "Each event needs a `name` and an `idempotency_key`; an event whose key the\nproject has already seen is counted in `duplicates` and not stored again.\nInvalid events are listed in `rejected` by index; the rest are stored.",
+        "operationId": "post_events",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a batch, or more than 500 events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Key lacks events:write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "tags": [
+          "public api"
+        ],
+        "summary": "Event metrics (scope `metrics:read`): counts by name and by day (UTC), and amount sums by asset.",
+        "operationId": "metrics",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "path",
+            "description": "Start: unix seconds, RFC 3339 or YYYY-MM-DD. Default: 30 days before `to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "End (exclusive): unix seconds, RFC 3339 or YYYY-MM-DD. Default: now (inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Only this event name.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metrics over [from, to)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Key lacks metrics:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
+    "/api/v1/project": {
+      "get": {
+        "tags": [
+          "public api"
+        ],
+        "summary": "The key's project (any valid key): name, links and its public sources.",
+        "operationId": "project",
+        "responses": {
+          "200": {
+            "description": "The project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProject"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssetSum": {
+        "type": "object",
+        "required": [
+          "asset",
+          "sum",
+          "count"
+        ],
+        "properties": {
+          "asset": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Events with an amount in this asset."
+          },
+          "sum": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "Attestation": {
         "type": "object",
         "required": [
@@ -992,6 +2019,89 @@
           }
         }
       },
+      "DayCount": {
+        "type": "object",
+        "required": [
+          "day",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD (UTC)."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Done": {
+        "type": "object",
+        "required": [
+          "success",
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EventBatch": {
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Up to 500 events. Each: `{name, idempotency_key, occurred_at?, account?, tx_hash?, amount?, asset?, properties?}`."
+          }
+        }
+      },
+      "EventsResult": {
+        "type": "object",
+        "required": [
+          "success",
+          "accepted",
+          "duplicates",
+          "rejected"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Newly stored.",
+            "minimum": 0
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Already stored under the same idempotency_key; not counted again.",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rejected"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
       "Failure": {
         "type": "object",
         "required": [
@@ -1121,6 +2231,62 @@
           }
         }
       },
+      "KeyEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ProjectApiKey"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "KeyInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "scopes"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "KeyList": {
+        "type": "object",
+        "required": [
+          "success",
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectApiKey"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
       "Me": {
         "type": "object",
         "required": [
@@ -1166,6 +2332,353 @@
           }
         }
       },
+      "Metrics": {
+        "type": "object",
+        "required": [
+          "success",
+          "project_id",
+          "from",
+          "to",
+          "total",
+          "by_name",
+          "by_day",
+          "amounts",
+          "recipes"
+        ],
+        "properties": {
+          "amounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetSum"
+            }
+          },
+          "by_day": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            }
+          },
+          "by_name": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameCount"
+            }
+          },
+          "from": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds, inclusive."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeRef"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds, exclusive."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "NameCount": {
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NewKey": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "scopes"
+        ],
+        "properties": {
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "1-3650; omit for no expiry."
+          },
+          "kind": {
+            "type": "string",
+            "description": "secret | publishable"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "events:write metrics:read reports:read reports:write (publishable: read scopes only)"
+          }
+        }
+      },
+      "NewKeyEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "key",
+          "token"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ProjectApiKey"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "description": "The key itself. Shown once; only a hash is kept.",
+            "example": "blc_sk_…"
+          }
+        }
+      },
+      "NewProject": {
+        "type": "object",
+        "description": "Schema only: the handlers read the body as JSON to tell absent from null.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "github_repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`owner/name`."
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "https URL."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NewSource": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "config"
+        ],
+        "properties": {
+          "config": {
+            "type": "object",
+            "description": "Per kind: stellar_contract {contract_id}; stellar_asset {code, issuer?};\nrest {url, openapi_url?, auth: none|api_key_header|bearer, header_name?};\npostgres {host, port, database, user, sslmode}; events {}; file {filename}; github {repo}."
+          },
+          "kind": {
+            "type": "string",
+            "description": "stellar_contract | stellar_asset | rest | postgres | events | file | github"
+          },
+          "name": {
+            "type": "string"
+          },
+          "secret": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "rest {token}; postgres {password}. Encrypted at rest, never returned."
+          }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "github_repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`owner/name`."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "source_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "In lists only."
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ProjectApiKey": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "prefix",
+          "scopes",
+          "created_at",
+          "status"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expires_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "description": "secret | publishable"
+          },
+          "last_used_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "The first 12 characters, to recognise the key."
+          },
+          "revoked_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "active | revoked | expired"
+          }
+        }
+      },
+      "ProjectEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "project"
+        ],
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProjectList": {
+        "type": "object",
+        "required": [
+          "success",
+          "projects"
+        ],
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
       "Providers": {
         "type": "object",
         "required": [
@@ -1182,6 +2695,67 @@
           },
           "success": {
             "type": "boolean"
+          }
+        }
+      },
+      "PublicProject": {
+        "type": "object",
+        "required": [
+          "success",
+          "project",
+          "sources",
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/KeyInfo"
+          },
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSource"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicSource": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "config",
+          "verified"
+        ],
+        "properties": {
+          "config": {
+            "description": "Contract, asset and GitHub settings only; null for private systems."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verified_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -1254,6 +2828,50 @@
             "items": {
               "$ref": "#/components/schemas/Table"
             }
+          }
+        }
+      },
+      "RecipeRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Rejected": {
+        "type": "object",
+        "required": [
+          "index",
+          "message"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Position in the batch.",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
           }
         }
       },
@@ -1399,6 +3017,90 @@
           }
         }
       },
+      "Source": {
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "kind",
+          "name",
+          "config",
+          "has_secret",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "config": {
+            "description": "The non-secret settings for the kind."
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "has_secret": {
+            "type": "boolean",
+            "description": "Whether a token or password is stored. Secrets are never returned."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "description": "stellar_contract | stellar_asset | rest | postgres | events | file | github"
+          },
+          "last_checked_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "new | ok | error"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "verified_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When ownership was proven (unix seconds), if it was."
+          },
+          "verified_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account or GitHub identity that proved it."
+          },
+          "verify_method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "SourceCount": {
         "type": "object",
         "description": "One row of a \"where sign-ups come from\" breakdown.",
@@ -1413,6 +3115,39 @@
           },
           "value": {
             "type": "string"
+          }
+        }
+      },
+      "SourceEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceList": {
+        "type": "object",
+        "required": [
+          "success",
+          "sources"
+        ],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "success": {
+            "type": "boolean"
           }
         }
       },
@@ -1524,9 +3259,65 @@
             ]
           }
         }
+      },
+      "VerifyBody": {
+        "type": "object",
+        "properties": {
+          "challenge_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "From the challenge (contracts and assets)."
+          },
+          "signature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Base64 Ed25519 signature over the challenge message, raw or SEP-53."
+          }
+        }
+      },
+      "VerifyChallenge": {
+        "type": "object",
+        "required": [
+          "success",
+          "account",
+          "message",
+          "challenge_id",
+          "expires_at"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "The account (`G...`) that must sign."
+          },
+          "challenge_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "message": {
+            "type": "string",
+            "description": "Sign these exact UTF-8 bytes."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "securitySchemes": {
+      "api_key": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "blc_sk_… (secret, servers) or blc_pk_… (publishable, read-only, browsers)",
+        "description": "A project API key. Only /api/v1 accepts it; it never uses cookies, so no CSRF token."
+      },
       "csrf": {
         "type": "apiKey",
         "in": "header",
@@ -1569,6 +3360,14 @@
     {
       "name": "admin",
       "description": "Admins only"
+    },
+    {
+      "name": "projects",
+      "description": "Your projects, their data sources and API keys"
+    },
+    {
+      "name": "public api",
+      "description": "For your servers and embeds: authenticate with a project API key"
     }
   ]
 }

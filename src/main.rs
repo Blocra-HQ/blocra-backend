@@ -142,6 +142,8 @@ async fn main() -> std::io::Result<()> {
         for origin in auth::session::allowed_origins() {
             cors = cors.allowed_origin(&origin);
         }
+        // Any site may GET the public API (/api/v1) with a publishable key.
+        let cors = cors.allowed_origin_fn(|_, head| routes::v1::cors_allows(head));
         let cors = cors
             .allowed_methods(vec!["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
             .allowed_headers(vec![

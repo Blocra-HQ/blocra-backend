@@ -257,7 +257,10 @@ where
                 }
             }
 
-            let token = req.cookie_0_18(session_cookie_name()).map(|c| c.value().to_string());
+            // The public API (/api/v1) authenticates with API keys only: no
+            // session cookie is read there, so no CSRF token is needed.
+            let public_api = req.path().starts_with("/api/v1/");
+            let token = req.cookie_0_18(session_cookie_name()).map(|c| c.value().to_string()).filter(|_| !public_api);
             if let (Some(token), Some(pool)) = (token, req.app_data::<web::Data<DbPool>>().cloned()) {
                 if let Some(user) = lookup(&pool, &token).await {
                     if unsafe_method {

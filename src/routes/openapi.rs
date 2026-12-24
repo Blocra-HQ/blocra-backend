@@ -20,7 +20,7 @@ use serde_json::Value;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use utoipa::{Modify, OpenApi, ToSchema};
 
-use super::{admin, auth, contract_data, dashboard, health, reports, sql};
+use super::{admin, auth, contract_data, dashboard, health, projects, reports, sql, v1};
 use crate::handlers::admin::{SignupSources, SourceCount};
 use crate::handlers::auth::{Identity, Me};
 use crate::models::user::UserResponse;
@@ -47,6 +47,23 @@ use crate::models::user::UserResponse;
         contract_data::activity,
         dashboard::get_history,
         admin::get_signups,
+        projects::list_projects,
+        projects::create_project,
+        projects::get_project,
+        projects::update_project,
+        projects::delete_project,
+        projects::list_sources,
+        projects::create_source,
+        projects::get_source,
+        projects::delete_source,
+        projects::verify_challenge,
+        projects::verify_source,
+        projects::list_keys,
+        projects::create_key,
+        projects::revoke_key,
+        v1::post_events,
+        v1::metrics,
+        v1::project,
     ),
     components(schemas(UserResponse, Identity, Me, SourceCount, SignupSources)),
     modifiers(&SessionSecurity),
@@ -58,6 +75,8 @@ use crate::models::user::UserResponse;
         (name = "contracts", description = "Smart contract interfaces, calls, events and activity"),
         (name = "network", description = "Stored ledgers"),
         (name = "admin", description = "Admins only"),
+        (name = "projects", description = "Your projects, their data sources and API keys"),
+        (name = "public api", description = "For your servers and embeds: authenticate with a project API key"),
     )
 )]
 pub struct ApiDoc;
@@ -74,6 +93,16 @@ impl Modify for SessionSecurity {
                 "__Host-blocra_session",
                 "HttpOnly session cookie set after Google or GitHub sign-in (`blocra_session` on plain-HTTP development servers).",
             ))),
+        );
+        components.add_security_scheme(
+            "api_key",
+            SecurityScheme::Http(
+                utoipa::openapi::security::HttpBuilder::new()
+                    .scheme(utoipa::openapi::security::HttpAuthScheme::Bearer)
+                    .bearer_format("blc_sk_… (secret, servers) or blc_pk_… (publishable, read-only, browsers)")
+                    .description(Some("A project API key. Only /api/v1 accepts it; it never uses cookies, so no CSRF token."))
+                    .build(),
+            ),
         );
         components.add_security_scheme(
             "csrf",
@@ -287,6 +316,218 @@ pub struct History {
 pub struct Signups {
     success: bool,
     data: SignupSources,
+}
+
+/* ---------- Projects ---------- */
+
+#[derive(ToSchema)]
+pub struct Project {
+    id: i64,
+    name: String,
+    description: Option<String>,
+    logo_url: Option<String>,
+    /// `owner/name`.
+    github_repo: Option<String>,
+    /// Unix seconds.
+    created_at: i64,
+    updated_at: i64,
+    /// In lists only.
+    source_count: Option<i64>,
+}
+
+#[derive(ToSchema)]
+pub struct ProjectList {
+    success: bool,
+    projects: Vec<Project>,
+}
+
+#[derive(ToSchema)]
+pub struct ProjectEnvelope {
+    success: bool,
+    project: Project,
+}
+
+#[derive(ToSchema)]
+pub struct Done {
+    success: bool,
+    deleted: bool,
+}
+
+#[derive(ToSchema)]
+pub struct Source {
+    id: i64,
+    project_id: i64,
+    /// stellar_contract | stellar_asset | rest | postgres | events | file | github
+    kind: String,
+    name: String,
+    /// The non-secret settings for the kind.
+    config: Value,
+    /// Whether a token or password is stored. Secrets are never returned.
+    has_secret: bool,
+    /// new | ok | error
+    status: String,
+    last_error: Option<String>,
+    last_checked_at: Option<i64>,
+    /// When ownership was proven (unix seconds), if it was.
+    verified_at: Option<i64>,
+    /// The account or GitHub identity that proved it.
+    verified_by: Option<String>,
+    verify_method: Option<String>,
+    created_at: i64,
+    updated_at: i64,
+}
+
+#[derive(ToSchema)]
+pub struct SourceList {
+    success: bool,
+    sources: Vec<Source>,
+}
+
+#[derive(ToSchema)]
+pub struct SourceEnvelope {
+    success: bool,
+    source: Source,
+}
+
+#[derive(ToSchema)]
+pub struct VerifyChallenge {
+    success: bool,
+    /// The account (`G...`) that must sign.
+    account: String,
+    /// Sign these exact UTF-8 bytes.
+    message: String,
+    challenge_id: String,
+    /// Unix seconds.
+    expires_at: i64,
+}
+
+#[derive(ToSchema)]
+pub struct ProjectApiKey {
+    id: i64,
+    name: String,
+    /// secret | publishable
+    kind: String,
+    /// The first 12 characters, to recognise the key.
+    prefix: String,
+    scopes: Vec<String>,
+    created_at: i64,
+    expires_at: Option<i64>,
+    revoked_at: Option<i64>,
+    last_used_at: Option<i64>,
+    /// active | revoked | expired
+    status: String,
+}
+
+#[derive(ToSchema)]
+pub struct KeyList {
+    success: bool,
+    keys: Vec<ProjectApiKey>,
+}
+
+#[derive(ToSchema)]
+pub struct KeyEnvelope {
+    success: bool,
+    key: ProjectApiKey,
+}
+
+#[derive(ToSchema)]
+pub struct NewKeyEnvelope {
+    success: bool,
+    key: ProjectApiKey,
+    /// The key itself. Shown once; only a hash is kept.
+    #[schema(example = "blc_sk_…")]
+    token: String,
+}
+
+/* ---------- Public API ---------- */
+
+#[derive(ToSchema)]
+pub struct Rejected {
+    /// Position in the batch.
+    index: u32,
+    message: String,
+}
+
+#[derive(ToSchema)]
+pub struct EventsResult {
+    success: bool,
+    /// Newly stored.
+    accepted: u64,
+    /// Already stored under the same idempotency_key; not counted again.
+    duplicates: u64,
+    rejected: Vec<Rejected>,
+}
+
+#[derive(ToSchema)]
+pub struct NameCount {
+    name: String,
+    count: i64,
+}
+
+#[derive(ToSchema)]
+pub struct DayCount {
+    /// YYYY-MM-DD (UTC).
+    day: String,
+    name: String,
+    count: i64,
+}
+
+#[derive(ToSchema)]
+pub struct AssetSum {
+    asset: String,
+    sum: f64,
+    /// Events with an amount in this asset.
+    count: i64,
+}
+
+#[derive(ToSchema)]
+pub struct RecipeRef {
+    id: i64,
+    name: String,
+    category: Option<String>,
+    kind: String,
+}
+
+#[derive(ToSchema)]
+pub struct Metrics {
+    success: bool,
+    project_id: i64,
+    /// Unix seconds, inclusive.
+    from: i64,
+    /// Unix seconds, exclusive.
+    to: i64,
+    name: Option<String>,
+    total: i64,
+    by_name: Vec<NameCount>,
+    by_day: Vec<DayCount>,
+    amounts: Vec<AssetSum>,
+    recipes: Vec<RecipeRef>,
+}
+
+#[derive(ToSchema)]
+pub struct PublicSource {
+    id: i64,
+    kind: String,
+    name: String,
+    /// Contract, asset and GitHub settings only; null for private systems.
+    config: Value,
+    verified: bool,
+    verified_at: Option<i64>,
+}
+
+#[derive(ToSchema)]
+pub struct KeyInfo {
+    id: i64,
+    kind: String,
+    scopes: Vec<String>,
+}
+
+#[derive(ToSchema)]
+pub struct PublicProject {
+    success: bool,
+    project: Project,
+    sources: Vec<PublicSource>,
+    key: KeyInfo,
 }
 
 #[cfg(test)]

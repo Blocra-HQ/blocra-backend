@@ -15,6 +15,8 @@ mod sql;
 mod reports;
 mod contract_data;
 pub(crate) mod openapi;
+mod projects;
+pub(crate) mod v1;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(
@@ -31,6 +33,8 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .configure(ai::configure)
             .configure(sql::configure)
             .configure(reports::configure)
+            .configure(projects::configure)
+            .configure(v1::configure)
             .configure(multichain_routes)
     );
 }

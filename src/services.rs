@@ -18,3 +18,5 @@ pub mod contract_spec;
 pub mod soroban_rpc;
 pub mod time_range;
 pub mod credentials;
+pub mod api_keys;
+pub mod ownership;
