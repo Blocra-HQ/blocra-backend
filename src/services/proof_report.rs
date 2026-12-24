@@ -354,7 +354,8 @@ pub async fn build(
     period: &CalendarPeriod,
     extra_accounts: &[String],
 ) -> Result<ProofReport, AppError> {
-    let project: Option<(i64, String, Option<String>, Option<String>, Option<String>)> =
+    type ProjectRow = (i64, String, Option<String>, Option<String>, Option<String>);
+    let project: Option<ProjectRow> =
         sqlx::query_as("SELECT id, name, description, logo_url, github_repo FROM projects WHERE id = ? AND owner_id = ?")
             .bind(project_id)
             .bind(owner_id)

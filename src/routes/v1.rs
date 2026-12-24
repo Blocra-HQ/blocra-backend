@@ -20,7 +20,8 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .app_data(web::JsonConfig::default().limit(MAX_BODY))
             .route("/events", web::post().to(post_events))
             .route("/metrics", web::get().to(metrics))
-            .route("/project", web::get().to(project)),
+            .route("/project", web::get().to(project))
+            .configure(super::proof_reports::configure_v1),
     );
 }
 

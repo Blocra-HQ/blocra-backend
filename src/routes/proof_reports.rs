@@ -225,7 +225,8 @@ pub(crate) async fn list(req: HttpRequest, pool: web::Data<DbPool>, q: web::Quer
         Ok(u) => u,
         Err(e) => return e.error_response(),
     };
-    let rows: Result<Vec<(i64, i64, String, i64, bool)>, sqlx::Error> = sqlx::query_as(
+    type ListRow = (i64, i64, String, i64, bool);
+    let rows: Result<Vec<ListRow>, sqlx::Error> = sqlx::query_as(
         "SELECT id, project_id, period, created_at, attestation IS NOT NULL FROM proof_reports
          WHERE owner_id = ? AND (? IS NULL OR project_id = ?) ORDER BY created_at DESC, id DESC LIMIT 200",
     )
@@ -552,6 +553,148 @@ pub(crate) async fn send_email(
     }
 }
 
+/// `/api/v1/reports` for API keys (the SDK): the same reports, scoped to the
+/// key's project. Mounted inside the `/v1` scope by `routes::v1`.
+pub fn configure_v1(cfg: &mut web::ServiceConfig) {
+    let stellar = web::Data::new(StellarService::from_env());
+    let attestor = web::Data::new(Attestor::from_env());
+    cfg.service(
+        web::resource("/reports")
+            .app_data(stellar.clone())
+            .app_data(attestor.clone())
+            .route(web::get().to(v1_list))
+            .route(web::post().to(v1_create)),
+    )
+    .service(web::resource("/reports/{id}").route(web::get().to(v1_get)));
+}
+
+#[derive(Deserialize, ToSchema)]
+pub(crate) struct V1CreateBody {
+    /// `2026-Q3`, `2026-07`, `2026` or `2026-07-01..2026-08-15` (UTC).
+    period: String,
+    /// Extra Stellar accounts (G...) to reconcile payments for (at most 5).
+    #[serde(default)]
+    accounts: Vec<String>,
+}
+
+/// Builds, signs and stores a Proof Report for the key's project.
+#[utoipa::path(
+    post,
+    path = "/api/v1/reports",
+    tag = "public api",
+    request_body = V1CreateBody,
+    security(("api_key" = [])),
+    responses(
+        (status = 200, description = "The new report", body = StoredReport),
+        (status = 400, description = "Invalid period or accounts", body = crate::routes::openapi::Failure),
+        (status = 401, description = "Missing, unknown, revoked or expired key", body = crate::routes::openapi::Failure),
+        (status = 403, description = "Key lacks reports:write", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn v1_create(
+    req: HttpRequest,
+    pool: web::Data<DbPool>,
+    store: web::Data<Analytics>,
+    stellar: web::Data<StellarService>,
+    attestor: web::Data<Attestor>,
+    body: web::Json<V1CreateBody>,
+) -> HttpResponse {
+    let key = match crate::services::api_keys::authenticate(&req, pool.get_ref(), "reports:write").await {
+        Ok(k) => k,
+        Err(e) => return e.error_response(),
+    };
+    let period = match CalendarPeriod::parse(&body.period) {
+        Ok(p) => p,
+        Err(e) => return failure(e),
+    };
+    let owner: Option<i64> = match sqlx::query_scalar("SELECT owner_id FROM projects WHERE id = ?").bind(key.project_id).fetch_optional(pool.get_ref()).await {
+        Ok(o) => o,
+        Err(e) => return failure(e.into()),
+    };
+    let Some(owner) = owner else { return failure(AppError::NotFound("Project not found".into())) };
+    let ctx = Context { db: pool.get_ref(), store: &store, stellar: &stellar, signer: attestor.signer(), online: !cfg!(test) };
+    let report = match proof_report::build(&ctx, owner, key.project_id, &period, &body.accounts).await {
+        Ok(r) => r,
+        Err(e) => return failure(e),
+    };
+    match store_report(&pool, &attestor, owner, &report).await {
+        Ok(id) => match v1_owned(&pool, key.project_id, id).await {
+            Ok(row) => HttpResponse::Ok().json(view(&row)),
+            Err(e) => failure(e),
+        },
+        Err(e) => failure(e),
+    }
+}
+
+async fn v1_owned(pool: &DbPool, project: i64, id: i64) -> Result<StoredRow, AppError> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {ROW} FROM proof_reports WHERE id = ? AND project_id = ?")))
+        .bind(id)
+        .bind(project)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Report not found".into()))
+}
+
+/// The key's project's Proof Reports, newest first (without contents).
+#[utoipa::path(
+    get,
+    path = "/api/v1/reports",
+    tag = "public api",
+    security(("api_key" = [])),
+    responses(
+        (status = 200, description = "`{success, reports: [{id, project_id, period, created_at, signed}]}`", body = Object),
+        (status = 401, description = "Missing, unknown, revoked or expired key", body = crate::routes::openapi::Failure),
+        (status = 403, description = "Key lacks reports:read", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn v1_list(req: HttpRequest, pool: web::Data<DbPool>) -> HttpResponse {
+    let key = match crate::services::api_keys::authenticate(&req, pool.get_ref(), "reports:read").await {
+        Ok(k) => k,
+        Err(e) => return e.error_response(),
+    };
+    let rows: Result<Vec<(i64, String, i64, bool)>, sqlx::Error> = sqlx::query_as(
+        "SELECT id, period, created_at, attestation IS NOT NULL FROM proof_reports WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT 200",
+    )
+    .bind(key.project_id)
+    .fetch_all(pool.get_ref())
+    .await;
+    match rows {
+        Ok(rows) => HttpResponse::Ok().json(json!({
+            "success": true,
+            "reports": rows.into_iter().map(|(id, period, at, signed)| json!({
+                "id": id.to_string(), "project_id": key.project_id, "period": period, "created_at": at, "signed": signed
+            })).collect::<Vec<_>>()
+        })),
+        Err(e) => failure(e.into()),
+    }
+}
+
+/// One of the key's project's Proof Reports.
+#[utoipa::path(
+    get,
+    path = "/api/v1/reports/{id}",
+    tag = "public api",
+    params(("id" = i64, Path, description = "Report id")),
+    security(("api_key" = [])),
+    responses(
+        (status = 200, description = "The report", body = StoredReport),
+        (status = 401, description = "Missing, unknown, revoked or expired key", body = crate::routes::openapi::Failure),
+        (status = 403, description = "Key lacks reports:read", body = crate::routes::openapi::Failure),
+        (status = 404, description = "No such report in this project", body = crate::routes::openapi::Failure),
+    )
+)]
+pub(crate) async fn v1_get(req: HttpRequest, pool: web::Data<DbPool>, path: web::Path<String>) -> HttpResponse {
+    let key = match crate::services::api_keys::authenticate(&req, pool.get_ref(), "reports:read").await {
+        Ok(k) => k,
+        Err(e) => return e.error_response(),
+    };
+    let Ok(id) = path.parse::<i64>() else { return failure(AppError::NotFound("Report not found".into())) };
+    match v1_owned(&pool, key.project_id, id).await {
+        Ok(row) => HttpResponse::Ok().json(view(&row)),
+        Err(e) => failure(e),
+    }
+}
+
 #[derive(Deserialize, ToSchema)]
 pub(crate) struct PublicationBody {
     /// The transaction that published the report's hash (64 hex characters).
@@ -619,8 +762,8 @@ pub(crate) async fn publication(req: HttpRequest, pool: web::Data<DbPool>, path:
 /// The Proof Report endpoints in the OpenAPI document.
 #[derive(OpenApi)]
 #[openapi(
-    paths(create, list, get, share, revoke, shared, send_email, publication),
-    components(schemas(ProofReport, StoredReport, CreateBody, ShareBody, EmailBody, PublicationBody)),
+    paths(create, list, get, share, revoke, shared, send_email, publication, v1_create, v1_list, v1_get),
+    components(schemas(ProofReport, StoredReport, CreateBody, ShareBody, EmailBody, PublicationBody, V1CreateBody)),
     tags((name = "proof-reports", description = "Signed period reports for your projects: create, share, email"))
 )]
 pub(crate) struct ProofReportsDoc;
@@ -744,6 +887,61 @@ mod tests {
 
     fn cookie(token: &str) -> (&'static str, String) {
         ("Cookie", format!("{}={token}", session::session_cookie_name()))
+    }
+
+    async fn key(pool: &DbPool, project: i64, scopes: &str) -> String {
+        use crate::services::api_keys::{generate, hash, KeyKind};
+        let token = generate(KeyKind::Secret);
+        sqlx::query("INSERT INTO api_keys (project_id, name, kind, prefix, key_hash, scopes, created_at) VALUES (?, 'k', 'secret', 'blc_sk', ?, ?, ?)")
+            .bind(project)
+            .bind(hash(&token))
+            .bind(scopes)
+            .bind(now())
+            .execute(pool)
+            .await
+            .unwrap();
+        token
+    }
+
+    #[actix_web::test]
+    async fn v1_reports_are_scoped_to_the_key() {
+        let e = env().await;
+        let (owner, _, _) = user(&e.pool, "tester@example.com").await;
+        let (other, _, _) = user(&e.pool, "other@example.com").await;
+        let pid = project(&e.pool, owner).await;
+        let other_pid = project(&e.pool, other).await;
+        let rw = key(&e.pool, pid, "reports:read reports:write").await;
+        let read_only = key(&e.pool, pid, "reports:read").await;
+        let other_key = key(&e.pool, other_pid, "reports:read reports:write").await;
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(e.pool.clone()))
+                .app_data(web::Data::new(e.store.clone()))
+                .wrap(session::SessionMiddleware)
+                .service(web::scope("/api").service(web::scope("/v1").configure(configure_v1))),
+        )
+        .await;
+        let post = |k: &str| {
+            test::TestRequest::post()
+                .uri("/api/v1/reports")
+                .insert_header(("authorization", format!("Bearer {k}")))
+                .set_json(json!({ "period": "2026-Q3" }))
+                .to_request()
+        };
+        let get = |k: &str, uri: &str| test::TestRequest::get().uri(uri).insert_header(("authorization", format!("Bearer {k}"))).to_request();
+        assert_eq!(test::call_service(&app, test::TestRequest::get().uri("/api/v1/reports").to_request()).await.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(test::call_service(&app, post(&read_only)).await.status(), StatusCode::FORBIDDEN);
+        let created: Value = test::call_and_read_body_json(&app, post(&rw)).await;
+        assert_eq!(created["project"]["id"], pid, "{created}");
+        let id = created["id"].as_str().unwrap().to_string();
+        let v: Value = test::call_and_read_body_json(&app, get(&read_only, &format!("/api/v1/reports/{id}"))).await;
+        assert_eq!(v["id"], id);
+        let list: Value = test::call_and_read_body_json(&app, get(&read_only, "/api/v1/reports")).await;
+        assert_eq!(list["reports"].as_array().unwrap().len(), 1);
+        // Another project's key sees nothing of it.
+        assert_eq!(test::call_service(&app, get(&other_key, &format!("/api/v1/reports/{id}"))).await.status(), StatusCode::NOT_FOUND);
+        let list: Value = test::call_and_read_body_json(&app, get(&other_key, "/api/v1/reports")).await;
+        assert_eq!(list["reports"].as_array().unwrap().len(), 0);
     }
 
     #[actix_web::test]
