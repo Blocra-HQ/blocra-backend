@@ -364,9 +364,12 @@ pub async fn delete_widget(
     widget_id: i64,
 ) -> Result<(), AppError> {
     let user_id = jwt::extract_user_id(req)?;
+    delete_widget_for(pool, user_id, widget_id).await
+}
 
-    sqlx::query(
-        "DELETE FROM dashboard_widgets 
+pub(crate) async fn delete_widget_for(pool: &DbPool, user_id: i64, widget_id: i64) -> Result<(), AppError> {
+    let result = sqlx::query(
+        "DELETE FROM dashboard_widgets
          WHERE id = ? AND dashboard_id IN (SELECT id FROM dashboards WHERE user_id = ?)"
     )
     .bind(widget_id)
@@ -374,6 +377,10 @@ pub async fn delete_widget(
     .execute(pool)
     .await?;
 
+    // Someone else's widget (or none) answers "not found", like every other id route.
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound("Widget not found".into()));
+    }
     Ok(())
 }
 
@@ -470,6 +477,13 @@ mod tests {
             replace_dashboard_for(&pool, user + 1, id, &payload(json!({"name": "x"}))).await,
             Err(AppError::NotFound(_))
         ));
+
+        // Nor delete one of its widgets: that answers 404 and leaves it in place.
+        let wid = replaced.widgets[0].id;
+        assert!(matches!(delete_widget_for(&pool, user + 1, wid).await, Err(AppError::NotFound(_))));
+        assert_eq!(get_dashboard_for(&pool, user, id).await.unwrap().widgets.len(), 1);
+        delete_widget_for(&pool, user, wid).await.unwrap();
+        assert!(matches!(delete_widget_for(&pool, user, wid).await, Err(AppError::NotFound(_))));
 
         delete_dashboard_for(&pool, user, id).await.unwrap();
         let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dashboard_widgets").fetch_one(&pool).await.unwrap();
