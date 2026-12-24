@@ -2286,6 +2286,503 @@
         ]
       }
     },
+    "/api/proof-reports": {
+      "get": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "Your Proof Reports, newest first (without their contents).",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "Only this project's reports.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{success, reports: [{id, project_id, period, created_at, signed}]}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "Builds, signs and stores a Proof Report for one of your projects.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The new report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid period or accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/proof-reports/shared/{token}": {
+      "get": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "A report opened through a share link. No sign-in needed.",
+        "operationId": "shared",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "The token from the share link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report, as for its owner but without share links; `shared_until` says when the link expires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, expired or revoked link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/proof-reports/{id}": {
+      "get": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "One of your Proof Reports, with its signed envelope and share links.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/proof-reports/{id}/email": {
+      "post": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "Emails a report: a new share link and, if given, the PDF. Replies go to you.",
+        "operationId": "send_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`{success, sent_to, url, message_id}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid recipients or attachment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Email is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/proof-reports/{id}/publication": {
+      "post": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "Records where you published the report's hash on-chain, so the report\npage can link to it. BlocRA stores what you send and does not check the\ntransaction; anyone can, from the link.",
+        "operationId": "publication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`{success, publication}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid hash, author or network",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/proof-reports/{id}/share": {
+      "post": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "Creates a share link anyone can open until it expires or is revoked.",
+        "operationId": "share",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`{success, url, token, share_id, expires_at}` (expires_at RFC 3339); the link is shown only once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid expiry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "proof-reports"
+        ],
+        "summary": "Revokes share links: one (`share_id`) or all of the report's.",
+        "operationId": "revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "share_id",
+            "in": "query",
+            "description": "Revoke only this link; without it, every active link of the report.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{success, revoked}`: how many links were revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/query/run": {
       "post": {
         "tags": [
@@ -2760,6 +3257,184 @@
           }
         ]
       }
+    },
+    "/api/v1/reports": {
+      "get": {
+        "tags": [
+          "public api"
+        ],
+        "summary": "The key's project's Proof Reports, newest first (without contents).",
+        "operationId": "v1_list",
+        "responses": {
+          "200": {
+            "description": "`{success, reports: [{id, project_id, period, created_at, signed}]}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Key lacks reports:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "public api"
+        ],
+        "summary": "Builds, signs and stores a Proof Report for the key's project.",
+        "operationId": "v1_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1CreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The new report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid period or accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Key lacks reports:write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reports/{id}": {
+      "get": {
+        "tags": [
+          "public api"
+        ],
+        "summary": "One of the key's project's Proof Reports.",
+        "operationId": "v1_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Key lacks reports:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report in this project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2867,6 +3542,44 @@
           }
         }
       },
+      "AxisType": {
+        "type": "string",
+        "enum": [
+          "time",
+          "category"
+        ]
+      },
+      "BucketSummary": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "count",
+          "description"
+        ],
+        "properties": {
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sum of amounts when every row is in one asset, e.g. `125.5 XLM`."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "ChannelWasm": {
         "type": "object",
         "required": [
@@ -2893,6 +3606,263 @@
             "type": "string"
           }
         }
+      },
+      "ChartSpec": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "line"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "area"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "bar"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeriesChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "stacked_bar"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "comparison"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SmallMultiplesChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "small_multiples"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FunnelChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "funnel"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HeatmapChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "heatmap"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RankChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "rank"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WaterfallChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "waterfall"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DonutChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "donut"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TableChart"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "table"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "One chart, tagged by `kind`."
       },
       "Column": {
         "type": "object",
@@ -3001,6 +3971,63 @@
           }
         }
       },
+      "ComparisonChart": {
+        "type": "object",
+        "description": "Each metric across periods, side by side.",
+        "required": [
+          "title",
+          "periods",
+          "metrics"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          }
+        },
+        "additionalProperties": false
+      },
       "ContractActivity": {
         "type": "object",
         "description": "Activity over a time frame. Also carries the per-bucket series of calls,\nevents and accounts (hourly or daily, per `interval`).",
@@ -3098,6 +4125,44 @@
           }
         }
       },
+      "Cover": {
+        "type": "object",
+        "required": [
+          "headlines",
+          "owner_verified",
+          "verified_sources",
+          "verification"
+        ],
+        "properties": {
+          "headlines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Headline"
+            },
+            "description": "Exactly three headline numbers."
+          },
+          "owner_verified": {
+            "type": "boolean",
+            "description": "True when at least one source was proven to belong to the owner."
+          },
+          "owner_verified_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account or identity that proved it (first verified source)."
+          },
+          "verification": {
+            "$ref": "#/components/schemas/Verification"
+          },
+          "verified_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifiedSource"
+            }
+          }
+        }
+      },
       "Coverage": {
         "type": "object",
         "description": "Ledger range read for a set of days.",
@@ -3148,6 +4213,30 @@
           }
         }
       },
+      "CreateBody": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "period"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra Stellar accounts (G...) to reconcile payments for, besides\nthose in the project's sources. At most 5 in all."
+          },
+          "period": {
+            "type": "string",
+            "description": "`2026-Q3`, `2026-07`, `2026` or `2026-07-01..2026-08-15` (UTC)."
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DayCount": {
         "type": "object",
         "required": [
@@ -3181,6 +4270,100 @@
           },
           "success": {
             "type": "boolean"
+          }
+        }
+      },
+      "DonutChart": {
+        "type": "object",
+        "required": [
+          "title",
+          "slices"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "slices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Slice"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmailBody": {
+        "type": "object",
+        "properties": {
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Days the included share link lasts (default 30)."
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Attachment name; default `<project>-<period>.pdf`."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A note added above the link (plain text)."
+          },
+          "pdf_base64": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The PDF made in the browser, base64."
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Recipients",
+                "description": "Recipients: one address or up to 10. Default: your own address."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3459,6 +4642,145 @@
           }
         }
       },
+      "FunnelChart": {
+        "type": "object",
+        "description": "Ordered steps, e.g. sign-ups → wallet connected → first transaction.",
+        "required": [
+          "title",
+          "steps"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FunnelStep"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "FunnelStep": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Origin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Headline": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "format",
+          "up_is_good",
+          "source"
+        ],
+        "properties": {
+          "change_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "e.g. `vs 2026-Q2`."
+          },
+          "change_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Relative change vs the previous period, in percent."
+          },
+          "format": {
+            "$ref": "#/components/schemas/ValueFormat"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "previous": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "up_is_good": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -3482,6 +4804,87 @@
             "minimum": 0
           }
         }
+      },
+      "HeatmapChart": {
+        "type": "object",
+        "description": "Cohorts (rows) by periods since start (columns); values are shares 0-1.",
+        "required": [
+          "title",
+          "rows",
+          "columns",
+          "values"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "row_totals": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "History": {
         "type": "object",
@@ -3592,6 +4995,23 @@
           }
         }
       },
+      "LedgerGap": {
+        "type": "object",
+        "required": [
+          "from_ledger",
+          "to_ledger"
+        ],
+        "properties": {
+          "from_ledger": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "to_ledger": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Me": {
         "type": "object",
         "required": [
@@ -3636,6 +5056,90 @@
             "type": "boolean"
           }
         }
+      },
+      "Methodology": {
+        "type": "object",
+        "required": [
+          "counted",
+          "excluded",
+          "unknown",
+          "notes",
+          "method_version"
+        ],
+        "properties": {
+          "counted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method_version": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Metric": {
+        "type": "object",
+        "required": [
+          "label",
+          "values"
+        ],
+        "properties": {
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "up_is_good": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "Metrics": {
         "type": "object",
@@ -3915,6 +5419,46 @@
           }
         }
       },
+      "Origin": {
+        "type": "string",
+        "enum": [
+          "onchain",
+          "backend",
+          "computed"
+        ]
+      },
+      "Panel": {
+        "type": "object",
+        "required": [
+          "title",
+          "field"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "Payment": {
         "type": "object",
         "required": [
@@ -4013,6 +5557,69 @@
             "items": {
               "$ref": "#/components/schemas/Payment"
             }
+          }
+        }
+      },
+      "PeriodInfo": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "from",
+          "to",
+          "days",
+          "compared"
+        ],
+        "properties": {
+          "compared": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The periods compared, oldest first (this one last)."
+          },
+          "days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "PeriodRef": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First day, UTC."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`quarter`, `month`, `year` or `custom`."
+          },
+          "label": {
+            "type": "string",
+            "description": "e.g. `2026-Q3`, `2026-07`, `2026`, `2026-07-01..2026-08-15`."
+          },
+          "to": {
+            "type": "string",
+            "description": "Last day (inclusive), UTC."
           }
         }
       },
@@ -4209,6 +5816,103 @@
           }
         }
       },
+      "ProofReport": {
+        "type": "object",
+        "required": [
+          "version",
+          "type",
+          "method_version",
+          "chain",
+          "network",
+          "generated_at",
+          "title",
+          "demo",
+          "subject",
+          "project",
+          "period",
+          "cover",
+          "sections",
+          "methodology",
+          "coverage"
+        ],
+        "properties": {
+          "chain": {
+            "type": "string"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/Cover"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "True for testnet data (demo projects): label it as such."
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "method_version": {
+            "type": "string"
+          },
+          "methodology": {
+            "$ref": "#/components/schemas/Methodology"
+          },
+          "network": {
+            "type": "string",
+            "description": "`testnet` or `mainnet`."
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodInfo"
+          },
+          "previous_period": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PeriodRef",
+                "description": "The period the changes compare against."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ReportProject"
+          },
+          "reconciliation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reconciliation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ReportSubject",
+            "description": "What the report is about (read by `blocra verify`)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "Always `proof_report`."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Providers": {
         "type": "object",
         "required": [
@@ -4373,6 +6077,89 @@
           }
         }
       },
+      "RankChart": {
+        "type": "object",
+        "description": "Where the subject stands among its peers.",
+        "required": [
+          "title",
+          "position",
+          "of",
+          "items"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankItem"
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "of": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RankItem": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "highlight": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "Recipe": {
         "type": "object",
         "required": [
@@ -4523,6 +6310,165 @@
           }
         }
       },
+      "Recipients": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "One address or a list."
+      },
+      "ReconRecord": {
+        "type": "object",
+        "description": "One row of the drill-down list.",
+        "required": [
+          "bucket"
+        ],
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bucket": {
+            "type": "string",
+            "description": "`matched`, `failed`, `missing` or `unrecorded`."
+          },
+          "event_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For matched rows: `tx_hash`, `memo_amount` or `account_amount`."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339, UTC."
+          },
+          "record_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app event's id; null for unrecorded payments."
+          },
+          "tx_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tx_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Explorer link for the transaction."
+          }
+        }
+      },
+      "Reconciliation": {
+        "type": "object",
+        "required": [
+          "waterfall",
+          "buckets",
+          "records",
+          "match_rules",
+          "narrative",
+          "recorded",
+          "settled",
+          "matched_by"
+        ],
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BucketSummary"
+            }
+          },
+          "match_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "matched_by": {
+            "type": "object",
+            "description": "How matched records were matched: counts per method.",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "narrative": {
+            "type": "string"
+          },
+          "recorded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconRecord"
+            },
+            "description": "Drill-down rows, at most [`MAX_ITEMS`] per bucket (`count` is the full number)."
+          },
+          "settled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "settled_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Share of recorded payments that settled, %, or null with none recorded."
+          },
+          "waterfall": {
+            "$ref": "#/components/schemas/ChartSpec",
+            "description": "Recorded → failed → missing → unrecorded → settled."
+          }
+        }
+      },
       "RegistryInfo": {
         "type": "object",
         "required": [
@@ -4573,6 +6519,75 @@
           }
         }
       },
+      "ReportProject": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "subjects",
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Stellar accounts whose payments were reconciled."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "github_repo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "On-chain subjects: contract ids (C...), `XLM` or `CODE:ISSUER`."
+          }
+        }
+      },
+      "ReportSubject": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "RunRequest": {
         "type": "object",
         "required": [
@@ -4583,6 +6598,140 @@
             "type": "string",
             "description": "One read-only SELECT (or WITH ... SELECT). At most 1000 rows come back.",
             "example": "SELECT block_number, transaction_count FROM blocks ORDER BY block_number DESC LIMIT 5"
+          }
+        }
+      },
+      "Section": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "narrative",
+          "empty"
+        ],
+        "properties": {
+          "chart": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChartSpec",
+                "description": "The section's main chart; absent when there is nothing to draw."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "charts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartSpec"
+            },
+            "description": "More charts for the section."
+          },
+          "empty": {
+            "type": "boolean",
+            "description": "True when the section has no data for this project and period."
+          },
+          "id": {
+            "type": "string",
+            "description": "`comparison`, `trends`, `funnel`, `retention`, `ecosystem`, `reconciliation`."
+          },
+          "narrative": {
+            "type": "string",
+            "description": "Sentences built from the section's figures only."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SeriesChart": {
+        "type": "object",
+        "description": "Lines, areas and bars over time or categories.",
+        "required": [
+          "title",
+          "x",
+          "series",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRef"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          },
+          "x": {
+            "$ref": "#/components/schemas/XAxis"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SeriesRef": {
+        "type": "object",
+        "required": [
+          "field",
+          "label"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShareBody": {
+        "type": "object",
+        "properties": {
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "1 to 365 days; default 30."
           }
         }
       },
@@ -4714,6 +6863,84 @@
             "type": "boolean"
           }
         }
+      },
+      "Slice": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SmallMultiplesChart": {
+        "type": "object",
+        "description": "One small chart per metric, same x axis.",
+        "required": [
+          "title",
+          "x",
+          "panels",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "panels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Panel"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          },
+          "x": {
+            "$ref": "#/components/schemas/XAxis"
+          }
+        },
+        "additionalProperties": false
       },
       "Snapshot": {
         "type": "object",
@@ -5059,6 +7286,13 @@
           }
         }
       },
+      "StepType": {
+        "type": "string",
+        "enum": [
+          "total",
+          "delta"
+        ]
+      },
       "StoredRecipe": {
         "type": "object",
         "required": [
@@ -5112,6 +7346,70 @@
             "format": "int64"
           }
         }
+      },
+      "StoredReport": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProofReport"
+          },
+          {
+            "type": "object",
+            "required": [
+              "success",
+              "id",
+              "project_id",
+              "created_at",
+              "shares"
+            ],
+            "properties": {
+              "attestation": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "BlocRA's signature over `signed.report_json`; null if unsigned."
+              },
+              "created_at": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds."
+              },
+              "id": {
+                "type": "string",
+                "description": "The report id, as a string."
+              },
+              "project_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "publication": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Where the owner published the report's hash on-chain, if they did."
+              },
+              "shares": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "Share links (never their tokens). Only for the owner."
+              },
+              "signed": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "`{report_json, attestation}`: the exact signed bytes, for `blocra verify`; null if unsigned."
+              },
+              "success": {
+                "type": "boolean"
+              }
+            }
+          }
+        ],
+        "description": "A stored report: every field of [`ProofReport`] at the top level, plus these."
       },
       "Subjects": {
         "type": "object",
@@ -5277,6 +7575,62 @@
           }
         }
       },
+      "TableChart": {
+        "type": "object",
+        "required": [
+          "title",
+          "columns",
+          "rows"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          }
+        },
+        "additionalProperties": false
+      },
       "TableSchema": {
         "type": "object",
         "required": [
@@ -5423,6 +7777,96 @@
           }
         }
       },
+      "V1CreateBody": {
+        "type": "object",
+        "required": [
+          "period"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra Stellar accounts (G...) to reconcile payments for (at most 5)."
+          },
+          "period": {
+            "type": "string",
+            "description": "`2026-Q3`, `2026-07`, `2026` or `2026-07-01..2026-08-15` (UTC)."
+          }
+        }
+      },
+      "ValueFormat": {
+        "type": "string",
+        "enum": [
+          "number",
+          "compact",
+          "percent",
+          "currency",
+          "duration",
+          "text"
+        ]
+      },
+      "Verification": {
+        "type": "object",
+        "required": [
+          "status",
+          "method_version"
+        ],
+        "properties": {
+          "method_version": {
+            "type": "string"
+          },
+          "signer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`signed` (BlocRA signed it) or `unsigned` (this server has no key)."
+          }
+        }
+      },
+      "VerifiedSource": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "name",
+          "kind",
+          "verified_at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "verified_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds."
+          },
+          "verified_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "VerifyBody": {
         "type": "object",
         "properties": {
@@ -5472,6 +7916,97 @@
             "type": "boolean"
           }
         }
+      },
+      "WaterfallChart": {
+        "type": "object",
+        "description": "From one total to another through additions and subtractions.",
+        "required": [
+          "title",
+          "steps"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValueFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown under the chart: what was counted and from where."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaterfallStep"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one unit of the chart's values (one axis)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaterfallStep": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "value",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/StepType"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "XAxis": {
+        "type": "object",
+        "required": [
+          "field",
+          "type"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AxisType"
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -5543,6 +8078,10 @@
     {
       "name": "recipes",
       "description": "Metric recipes over a project's sources"
+    },
+    {
+      "name": "proof-reports",
+      "description": "Signed period reports for your projects: create, share, email"
     }
   ]
 }
