@@ -975,6 +975,11 @@ impl Analytics {
         &self.rw
     }
 
+    /// The read-write pool, for features that keep their own tables here.
+    pub fn writer(&self) -> &SqlitePool {
+        &self.rw
+    }
+
     pub async fn latest_block(&self, chain: &str) -> Result<Option<i64>, sqlx::Error> {
         sqlx::query_scalar("SELECT MAX(block_number) FROM blocks WHERE chain = ?")
             .bind(chain)

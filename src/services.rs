@@ -23,3 +23,6 @@ pub mod ownership;
 pub mod ssrf;
 pub mod connectors;
 pub mod profiling;
+pub mod agent_payments;
+pub mod facilitators;
+pub mod snapshots;
