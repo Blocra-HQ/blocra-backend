@@ -458,7 +458,8 @@ pub struct Coverage {
 
 pub async fn coverage(pool: &SqlitePool, network: &str, days: Option<(&str, &str)>) -> Result<Coverage, sqlx::Error> {
     let (from, to) = days.unwrap_or(("0000-00-00", "9999-99-99"));
-    let (fd, ld, fl, ll, n): (Option<String>, Option<String>, Option<i64>, Option<i64>, Option<i64>) = sqlx::query_as(
+    type Row = (Option<String>, Option<String>, Option<i64>, Option<i64>, Option<i64>);
+    let (fd, ld, fl, ll, n): Row = sqlx::query_as(
         "SELECT MIN(day), MAX(day), MIN(first_ledger), MAX(last_ledger), SUM(ledgers) FROM agent_payment_scan WHERE day >= ? AND day <= ?",
     )
     .bind(from)

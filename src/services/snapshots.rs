@@ -145,7 +145,8 @@ pub struct Snapshot {
 }
 
 pub async fn list(pool: &SqlitePool, network: &str, day: Option<&str>, limit: i64) -> Result<Vec<Snapshot>, sqlx::Error> {
-    let rows: Vec<(String, String, String, String, String, Option<String>, Option<String>, Option<i64>)> = sqlx::query_as(
+    type Row = (String, String, String, String, String, Option<String>, Option<String>, Option<i64>);
+    let rows: Vec<Row> = sqlx::query_as(
         "SELECT network, day, report_json, attestation, payload_sha256, registry_contract, registry_tx_hash, published_at
          FROM agent_payment_snapshots WHERE network = ? AND (?2 IS NULL OR day = ?2) ORDER BY day DESC LIMIT ?3",
     )
@@ -170,7 +171,7 @@ pub async fn list(pool: &SqlitePool, network: &str, day: Option<&str>, limit: i6
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return None;
     }
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()

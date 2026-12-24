@@ -15,6 +15,7 @@ mod sql;
 mod reports;
 mod contract_data;
 mod connectors;
+mod agent_payments;
 pub(crate) mod openapi;
 mod projects;
 pub(crate) mod v1;
@@ -37,6 +38,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .configure(reports::configure)
             .configure(projects::configure)
             .configure(v1::configure)
+            .configure(agent_payments::configure)
             .configure(multichain_routes)
     );
 }

@@ -55,6 +55,350 @@
         ]
       }
     },
+    "/api/agent-payments/daily": {
+      "get": {
+        "tags": [
+          "agent-payments"
+        ],
+        "operationId": "daily",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Days back from today (UTC), 1 to 365 (default 30).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Figures per UTC day, oldest first, each with the ledgers it was read from; only days with scanned ledgers are listed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentDay"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-payments/facilitators": {
+      "get": {
+        "tags": [
+          "agent-payments"
+        ],
+        "operationId": "facilitators_list",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Days back from today (UTC), 1 to 365 (default 30).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every registry facilitator with its sources and its payments in the window, busiest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FacilitatorEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-payments/payments": {
+      "get": {
+        "tags": [
+          "agent-payments"
+        ],
+        "operationId": "payments",
+        "parameters": [
+          {
+            "name": "protocol",
+            "in": "query",
+            "description": "`x402`, `mpp_channel` or `mpp_charge`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confidence",
+            "in": "query",
+            "description": "`confirmed` or `possible`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "facilitator",
+            "in": "query",
+            "description": "Registry facilitator id.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "self_payment",
+            "in": "query",
+            "description": "`true` for self-payments only, `false` to leave them out.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "description": "Payments to or from this address.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before_ledger",
+            "in": "query",
+            "description": "Only payments in ledgers before this one (for paging).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 500 (default 100).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detected payments, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payments"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-payments/snapshots": {
+      "get": {
+        "tags": [
+          "agent-payments"
+        ],
+        "operationId": "snapshots_list",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "description": "One day (YYYY-MM-DD).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 365 (default 30).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed daily snapshots, newest first, with their testnet registry publications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SnapshotEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid day or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-payments/snapshots/{day}/publication": {
+      "post": {
+        "tags": [
+          "agent-payments"
+        ],
+        "operationId": "publication",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "description": "Snapshot day (YYYY-MM-DD)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded: the transaction succeeded on the registry network and carries this snapshot's hash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The transaction does not publish this snapshot, or it is already recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No snapshot for that day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-payments/summary": {
+      "get": {
+        "tags": [
+          "agent-payments"
+        ],
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Days back from today (UTC), 1 to 365 (default 30).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "x402 and MPP payment figures over the scanned ledgers, with their coverage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/attestation/key": {
       "get": {
         "tags": [
@@ -2420,6 +2764,50 @@
   },
   "components": {
     "schemas": {
+      "AgentDay": {
+        "type": "object",
+        "required": [
+          "date",
+          "payments",
+          "volume",
+          "x402",
+          "mpp",
+          "coverage",
+          "figures"
+        ],
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "date": {
+            "type": "string",
+            "description": "UTC day, YYYY-MM-DD."
+          },
+          "figures": {
+            "$ref": "#/components/schemas/Figures"
+          },
+          "mpp": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed MPP channel payments."
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed payments (x402 + MPP channel)."
+          },
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "description": "Confirmed organic volume of the window's main token (summary's\n`volume_token`), in whole units."
+          },
+          "x402": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed x402 payments."
+          }
+        }
+      },
       "AssetSum": {
         "type": "object",
         "required": [
@@ -2476,6 +2864,33 @@
           "signer": {
             "type": "string",
             "description": "Stellar public key (`G...`) of the signer."
+          }
+        }
+      },
+      "ChannelWasm": {
+        "type": "object",
+        "required": [
+          "hash",
+          "name",
+          "note",
+          "evidence"
+        ],
+        "properties": {
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            }
+          },
+          "hash": {
+            "type": "string",
+            "description": "sha256 of the contract code, hex."
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
@@ -2685,40 +3100,51 @@
       },
       "Coverage": {
         "type": "object",
+        "description": "Ledger range read for a set of days.",
         "required": [
-          "chain",
-          "blocks",
-          "first_block",
-          "last_block",
-          "first_time",
-          "last_time"
+          "network",
+          "ledgers_scanned",
+          "ledgers_in_range"
         ],
         "properties": {
-          "blocks": {
+          "first_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_ledger": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_ledger": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "ledgers_in_range": {
             "type": "integer",
             "format": "int64",
-            "description": "Stored blocks (ledgers on Stellar)."
+            "description": "Ledgers in that range (last - first + 1); more than `ledgers_scanned`\nmeans some ledgers in the range were not read."
           },
-          "chain": {
+          "ledgers_scanned": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ledgers read with their contract events."
+          },
+          "network": {
             "type": "string"
-          },
-          "first_block": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "first_time": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Unix seconds."
-          },
-          "last_block": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "last_time": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Unix seconds."
           }
         }
       },
@@ -2805,6 +3231,120 @@
           }
         }
       },
+      "Evidence": {
+        "type": "object",
+        "required": [
+          "url",
+          "captured_at",
+          "note"
+        ],
+        "properties": {
+          "captured_at": {
+            "type": "string",
+            "description": "Date (UTC, YYYY-MM-DD) the source was read."
+          },
+          "note": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "FacilitatorEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "protocol",
+          "payments",
+          "self_payments",
+          "volume",
+          "payers",
+          "collected",
+          "operator",
+          "network",
+          "endpoint",
+          "schemes",
+          "signers",
+          "evidence"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first published signer account; null when none is published."
+          },
+          "collected": {
+            "type": "boolean",
+            "description": "Whether this server's collected network is the facilitator's."
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            }
+          },
+          "id": {
+            "type": "string",
+            "description": "Registry id."
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "payers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed payments it settled in the window."
+          },
+          "protocol": {
+            "type": "string",
+            "description": "`x402`."
+          },
+          "schemes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "self_payments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "signers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signers_unknown": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "description": "Confirmed organic volume of the window's main token, whole units."
+          }
+        }
+      },
       "Failure": {
         "type": "object",
         "required": [
@@ -2818,6 +3358,68 @@
           "success": {
             "type": "boolean",
             "description": "Always false."
+          }
+        }
+      },
+      "Figures": {
+        "type": "object",
+        "description": "Figures for a set of payments (one day, or a range).",
+        "required": [
+          "x402_payments",
+          "x402_self_payments",
+          "x402_organic_payments",
+          "x402_payers",
+          "x402_payees",
+          "mpp_channel_payments",
+          "mpp_channel_possible",
+          "mpp_charge_possible",
+          "volume"
+        ],
+        "properties": {
+          "mpp_channel_payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed MPP channel payments (withdrawals from registry channel code)."
+          },
+          "mpp_channel_possible": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Channel-shaped withdrawals from contracts with other code. Not confirmed."
+          },
+          "mpp_charge_possible": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Relayed single transfers that may be MPP charges. Not confirmed."
+          },
+          "volume": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TokenVolume"
+            },
+            "description": "Confirmed volume per token (x402 and MPP channel), organic payments only."
+          },
+          "x402_organic_payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "x402 payments between different addresses."
+          },
+          "x402_payees": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "x402_payers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "x402_payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed x402 payments."
+          },
+          "x402_self_payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of those, paid by an address to itself."
           }
         }
       },
@@ -3102,6 +3704,39 @@
           }
         }
       },
+      "MppRegistry": {
+        "type": "object",
+        "required": [
+          "channel_wasm_hashes",
+          "channel_events",
+          "charge_note",
+          "sources"
+        ],
+        "properties": {
+          "channel_events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Event names a one-way channel contract emits."
+          },
+          "channel_wasm_hashes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelWasm"
+            }
+          },
+          "charge_note": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "NameCount": {
         "type": "object",
         "required": [
@@ -3277,6 +3912,107 @@
           "success": {
             "type": "boolean",
             "description": "Always true."
+          }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "required": [
+          "id",
+          "block_number",
+          "timestamp",
+          "day",
+          "tx_hash",
+          "protocol",
+          "confidence",
+          "payer",
+          "payee",
+          "token",
+          "amount",
+          "self_payment"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Exact amount in the token's smallest unit."
+          },
+          "asset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`CODE:ISSUER` or `XLM` for Stellar asset contracts."
+          },
+          "block_number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confidence": {
+            "type": "string",
+            "description": "`confirmed` or `possible`; only confirmed payments are counted as such."
+          },
+          "day": {
+            "type": "string"
+          },
+          "facilitator": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Registry id of the facilitator (x402 only)."
+          },
+          "id": {
+            "type": "string",
+            "description": "Id of the token-transfer or channel event it was read from."
+          },
+          "payee": {
+            "type": "string"
+          },
+          "payer": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "`x402`, `mpp_channel` or `mpp_charge`."
+          },
+          "self_payment": {
+            "type": "boolean"
+          },
+          "submitter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account that submitted the transaction."
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "token": {
+            "type": "string",
+            "description": "Token contract."
+          },
+          "tx_hash": {
+            "type": "string"
+          }
+        }
+      },
+      "Payments": {
+        "type": "object",
+        "required": [
+          "network",
+          "payments"
+        ],
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            }
           }
         }
       },
@@ -3553,6 +4289,18 @@
           }
         }
       },
+      "PublicationBody": {
+        "type": "object",
+        "required": [
+          "tx_hash"
+        ],
+        "properties": {
+          "tx_hash": {
+            "type": "string",
+            "description": "Hash of the transaction that published the snapshot's payload hash\nto the report registry."
+          }
+        }
+      },
       "QueryRun": {
         "type": "object",
         "required": [
@@ -3775,6 +4523,38 @@
           }
         }
       },
+      "RegistryInfo": {
+        "type": "object",
+        "required": [
+          "version",
+          "updated",
+          "method",
+          "sources",
+          "mpp"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "mpp": {
+            "$ref": "#/components/schemas/MppRegistry"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Rejected": {
         "type": "object",
         "required": [
@@ -3934,6 +4714,113 @@
             "type": "boolean"
           }
         }
+      },
+      "Snapshot": {
+        "type": "object",
+        "required": [
+          "network",
+          "day",
+          "report_json",
+          "attestation",
+          "payload_sha256"
+        ],
+        "properties": {
+          "attestation": {
+            "type": "object",
+            "description": "`{algorithm, signer, signature, payload_sha256, method_version, signed_at}`."
+          },
+          "day": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "payload_sha256": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "registry_contract": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Report registry contract the hash was published to (testnet)."
+          },
+          "registry_tx_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Testnet transaction that published the hash."
+          },
+          "report_json": {
+            "type": "string",
+            "description": "The signed bytes: the report as canonical compact JSON."
+          }
+        }
+      },
+      "SnapshotEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          {
+            "type": "object",
+            "required": [
+              "date",
+              "payments",
+              "volume",
+              "sha256"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "description": "UTC day the snapshot covers."
+              },
+              "payments": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Confirmed payments that day."
+              },
+              "sha256": {
+                "type": "string",
+                "description": "sha256 of `report_json`, the hash published to the report registry."
+              },
+              "signature": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Ed25519 signature over `report_json`, hex."
+              },
+              "signer": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Signing key (G...), also at /api/attestation/key."
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Explorer link to the testnet registry publication; null until published."
+              },
+              "volume": {
+                "type": "number",
+                "format": "double",
+                "description": "Confirmed organic volume that day of the day's main token, whole units."
+              }
+            }
+          }
+        ]
       },
       "Source": {
         "type": "object",
@@ -4248,6 +5135,126 @@
           }
         }
       },
+      "Summary": {
+        "type": "object",
+        "required": [
+          "window_days",
+          "payments",
+          "volume",
+          "payers",
+          "payees",
+          "facilitators",
+          "network",
+          "method",
+          "from_day",
+          "to_day",
+          "coverage",
+          "figures",
+          "registry",
+          "notes"
+        ],
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage",
+            "description": "The ledgers these figures were read from. Nothing outside this range\nwas read, so it says nothing about activity there."
+          },
+          "facilitators": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Facilitators with at least one confirmed payment in the window."
+          },
+          "figures": {
+            "$ref": "#/components/schemas/Figures"
+          },
+          "from_day": {
+            "type": "string"
+          },
+          "last_snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Day of the newest signed snapshot."
+          },
+          "method": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payees": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "payers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Distinct x402 payers and payees."
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Confirmed payments (x402 and MPP channel), self-payments included;\nsee `figures` for the split."
+          },
+          "payments_change_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Against the previous window of the same length; null when that window\nhad nothing to compare with."
+          },
+          "registry": {
+            "$ref": "#/components/schemas/RegistryInfo"
+          },
+          "scanned_through": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The newest ledger read so far."
+          },
+          "to_day": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double",
+            "description": "Confirmed organic volume of `volume_token`, in whole units."
+          },
+          "volume_asset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Asset code of `volume_token` (e.g. `USDC`); null when there is no volume."
+          },
+          "volume_change_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "volume_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window_days": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Table": {
         "type": "object",
         "required": [
@@ -4298,6 +5305,40 @@
           "sampled": {
             "type": "string",
             "description": "What the statistics were computed over, e.g. \"all rows\" or \"first 10,000 rows\"."
+          }
+        }
+      },
+      "TokenVolume": {
+        "type": "object",
+        "required": [
+          "token",
+          "amount",
+          "payments"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Exact sum in the token's smallest unit."
+          },
+          "asset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "token": {
+            "type": "string"
+          },
+          "units": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The same in whole units, for Stellar asset contracts (7 decimals)."
           }
         }
       },
@@ -4478,6 +5519,10 @@
     {
       "name": "network",
       "description": "Stored ledgers"
+    },
+    {
+      "name": "agent-payments",
+      "description": "x402 and MPP agent payments, the facilitator registry and signed daily snapshots"
     },
     {
       "name": "admin",

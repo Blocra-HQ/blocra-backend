@@ -20,7 +20,7 @@ use serde_json::Value;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use utoipa::{Modify, OpenApi, ToSchema};
 
-use super::{admin, auth, connectors, contract_data, dashboard, health, projects, reports, sql, v1};
+use super::{admin, agent_payments, auth, connectors, contract_data, dashboard, health, projects, reports, sql, v1};
 use crate::handlers::admin::{SignupSources, SourceCount};
 use crate::handlers::auth::{Identity, Me};
 use crate::models::user::UserResponse;
@@ -73,6 +73,7 @@ use crate::models::user::UserResponse;
         connectors::update_recipe,
         connectors::delete_recipe,
         connectors::run_recipe,
+        agent_payments::summary, agent_payments::daily, agent_payments::facilitators_list, agent_payments::payments, agent_payments::snapshots_list, agent_payments::publication,
     ),
     components(schemas(UserResponse, Identity, Me, SourceCount, SignupSources)),
     modifiers(&SessionSecurity),
@@ -83,6 +84,7 @@ use crate::models::user::UserResponse;
         (name = "reports", description = "Traction reports and their signatures"),
         (name = "contracts", description = "Smart contract interfaces, calls, events and activity"),
         (name = "network", description = "Stored ledgers"),
+        (name = "agent-payments", description = "x402 and MPP agent payments, the facilitator registry and signed daily snapshots"),
         (name = "admin", description = "Admins only"),
         (name = "projects", description = "Your projects, their data sources and API keys"),
         (name = "public api", description = "For your servers and embeds: authenticate with a project API key"),
