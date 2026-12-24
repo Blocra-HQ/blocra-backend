@@ -20,7 +20,7 @@ use serde_json::Value;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use utoipa::{Modify, OpenApi, ToSchema};
 
-use super::{admin, auth, contract_data, dashboard, health, projects, reports, sql, v1};
+use super::{admin, auth, connectors, contract_data, dashboard, health, projects, reports, sql, v1};
 use crate::handlers::admin::{SignupSources, SourceCount};
 use crate::handlers::auth::{Identity, Me};
 use crate::models::user::UserResponse;
@@ -64,6 +64,15 @@ use crate::models::user::UserResponse;
         v1::post_events,
         v1::metrics,
         v1::project,
+        connectors::test_source,
+        connectors::upload,
+        connectors::schema,
+        connectors::profile,
+        connectors::list_recipes,
+        connectors::create_recipe,
+        connectors::update_recipe,
+        connectors::delete_recipe,
+        connectors::run_recipe,
     ),
     components(schemas(UserResponse, Identity, Me, SourceCount, SignupSources)),
     modifiers(&SessionSecurity),
@@ -77,6 +86,8 @@ use crate::models::user::UserResponse;
         (name = "admin", description = "Admins only"),
         (name = "projects", description = "Your projects, their data sources and API keys"),
         (name = "public api", description = "For your servers and embeds: authenticate with a project API key"),
+        (name = "sources", description = "Testing, uploading to, describing and profiling a project's data sources"),
+        (name = "recipes", description = "Metric recipes over a project's sources"),
     )
 )]
 pub struct ApiDoc;
@@ -528,6 +539,104 @@ pub struct PublicProject {
     project: Project,
     sources: Vec<PublicSource>,
     key: KeyInfo,
+}
+
+/* ---------- Sources and recipes (Step 4) ---------- */
+
+#[derive(ToSchema)]
+pub struct Ok {
+    /// Always true.
+    success: bool,
+}
+
+#[derive(ToSchema)]
+pub struct SourceTest {
+    success: bool,
+    /// Whether the source answered and (for databases) the role is read-only.
+    ok: bool,
+    /// What happened, in a sentence.
+    detail: String,
+    /// Kind-specific details: response shape (keys and types only), readable tables, row counts.
+    info: Option<Value>,
+}
+
+#[derive(ToSchema)]
+pub struct SourceUpload {
+    success: bool,
+    rows: i64,
+    columns: i64,
+    filename: String,
+}
+
+#[derive(ToSchema)]
+pub struct ColumnSummary {
+    /// Column name (`table.column` when the source has several tables).
+    name: String,
+    /// number | integer | text | boolean | timestamp | json | mixed | empty
+    r#type: String,
+    /// count, nulls, distinct, min, max, sum, mean, top_values.
+    stats: Value,
+}
+
+#[derive(ToSchema)]
+pub struct SourceSchemaResponse {
+    success: bool,
+    /// Every column with its type and statistics. No raw rows.
+    columns: Vec<ColumnSummary>,
+    /// The same, per table, with row counts and what was sampled.
+    schema: crate::services::connectors::SourceSchema,
+}
+
+#[derive(ToSchema)]
+pub struct ProfileResponse {
+    success: bool,
+    source_id: i64,
+    /// Proposed recipes; save the ones you want with POST /recipes.
+    recipes: Vec<crate::services::profiling::Recipe>,
+    /// "ai" or "rules" (deterministic, used when AI isn't configured or failed).
+    proposer: String,
+    model: Option<String>,
+    notes: Vec<String>,
+}
+
+#[derive(ToSchema)]
+pub struct StoredRecipe {
+    id: i64,
+    project_id: i64,
+    source_id: Option<i64>,
+    name: String,
+    category: String,
+    /// sql | jsonpath
+    kind: String,
+    definition: Value,
+    /// ai | user
+    origin: String,
+    created_at: i64,
+    updated_at: i64,
+}
+
+#[derive(ToSchema)]
+pub struct RecipeList {
+    success: bool,
+    recipes: Vec<StoredRecipe>,
+}
+
+#[derive(ToSchema)]
+pub struct RecipeOne {
+    success: bool,
+    recipe: StoredRecipe,
+}
+
+#[derive(ToSchema)]
+pub struct RecipeRun {
+    success: bool,
+    /// The metric (number, or null when there is no data).
+    value: Value,
+    /// Per-day points `{x, y}` when the recipe groups by day.
+    series: Option<Vec<Value>>,
+    /// The SQL or JSON path definition that produced the value.
+    sql_or_path: String,
+    detail: Option<String>,
 }
 
 #[cfg(test)]

@@ -929,6 +929,334 @@
         ]
       }
     },
+    "/api/projects/{id}/recipes": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "GET /api/projects/{id}/recipes",
+        "operationId": "list_recipes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project's recipes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "POST /api/projects/{id}/recipes",
+        "operationId": "create_recipe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeOne"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid recipe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or source for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/recipes/{rid}": {
+      "delete": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "DELETE /api/projects/{id}/recipes/{rid}",
+        "operationId": "delete_recipe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "rid",
+            "in": "path",
+            "description": "Recipe id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or recipe for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "PATCH /api/projects/{id}/recipes/{rid}",
+        "operationId": "update_recipe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "rid",
+            "in": "path",
+            "description": "Recipe id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated; an edited AI recipe becomes origin `user`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeOne"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid recipe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or recipe for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/recipes/{rid}/run": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "POST /api/projects/{id}/recipes/{rid}/run",
+        "operationId": "run_recipe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "rid",
+            "in": "path",
+            "description": "Recipe id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metric's value, an optional per-day series and the SQL or path that produced it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The source couldn't be read or the query failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or recipe for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/projects/{id}/sources": {
       "get": {
         "tags": [
@@ -1148,6 +1476,293 @@
           },
           "404": {
             "description": "Not yours or no such source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/profile": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "POST /api/projects/{id}/sources/{sid}/profile",
+        "operationId": "profile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Source id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposed recipes (not saved). `proposer` is `ai` or `rules`; the AI sees schema and statistics only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The source can't be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or source for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/schema": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "GET /api/projects/{id}/sources/{sid}/schema",
+        "operationId": "schema",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Source id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tables, column types and statistics (no raw rows)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceSchemaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The source can't be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or source for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/test": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "POST /api/projects/{id}/sources/{sid}/test",
+        "operationId": "test_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Source id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ok` false with `detail` when the source can't be reached or the role can write; the source's status is updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or source for this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/upload": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "POST /api/projects/{id}/sources/{sid}/upload (multipart, field `file`)",
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Source id of kind `file`",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "One CSV or JSON file (≤ 5 MB, ≤ 50,000 rows). Replaces earlier uploads.",
+          "content": {
+            "multipart/form-data": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rows stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a file source, too large, too many rows or unreadable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or source for this user",
             "content": {
               "application/json": {
                 "schema": {
@@ -1883,6 +2498,94 @@
           }
         }
       },
+      "ColumnStats": {
+        "type": "object",
+        "description": "Statistics for one column. `top_values` and text `min`/`max` are real\nvalues: shown to the owner, never sent to the AI (see [`for_prompt`]).",
+        "required": [
+          "name",
+          "data_type",
+          "count",
+          "nulls",
+          "top_values"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data_type": {
+            "type": "string",
+            "description": "number | integer | text | boolean | timestamp | json | mixed | empty"
+          },
+          "distinct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "max": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mean": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "min": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "nulls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sum": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "top_values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopValue"
+            }
+          }
+        }
+      },
+      "ColumnSummary": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "stats"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Column name (`table.column` when the source has several tables)."
+          },
+          "stats": {
+            "description": "count, nulls, distinct, min, max, sum, mean, top_values."
+          },
+          "type": {
+            "type": "string",
+            "description": "number | integer | text | boolean | timestamp | json | mixed | empty"
+          }
+        }
+      },
       "ContractActivity": {
         "type": "object",
         "description": "Activity over a time frame. Also carries the per-bucket series of calls,\nevents and accounts (hourly or daily, per `interval`).",
@@ -2500,6 +3203,43 @@
           }
         }
       },
+      "NewRecipe": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "name",
+          "category",
+          "kind",
+          "definition"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "users | payments | revenue | retention | failures | funnel | matching | other"
+          },
+          "definition": {
+            "type": "object"
+          },
+          "kind": {
+            "type": "string",
+            "description": "sql | jsonpath"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ai (accepted from /profile) or user. Default user."
+          },
+          "source_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "NewSource": {
         "type": "object",
         "required": [
@@ -2525,6 +3265,60 @@
               "null"
             ],
             "description": "rest {token}; postgres {password}. Encrypted at rest, never returned."
+          }
+        }
+      },
+      "Ok": {
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        }
+      },
+      "ProfileResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "source_id",
+          "recipes",
+          "proposer",
+          "notes"
+        ],
+        "properties": {
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proposer": {
+            "type": "string",
+            "description": "\"ai\" or \"rules\" (deterministic, used when AI isn't configured or failed)."
+          },
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recipe"
+            },
+            "description": "Proposed recipes; save the ones you want with POST /recipes."
+          },
+          "source_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "success": {
+            "type": "boolean"
           }
         }
       },
@@ -2831,6 +3625,96 @@
           }
         }
       },
+      "Recipe": {
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "kind",
+          "definition"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "object"
+          },
+          "kind": {
+            "type": "string",
+            "description": "sql | jsonpath"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "One line on why this metric fits the data."
+          }
+        }
+      },
+      "RecipeList": {
+        "type": "object",
+        "required": [
+          "success",
+          "recipes"
+        ],
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoredRecipe"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecipeOne": {
+        "type": "object",
+        "required": [
+          "success",
+          "recipe"
+        ],
+        "properties": {
+          "recipe": {
+            "$ref": "#/components/schemas/StoredRecipe"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecipePatch": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "definition": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "RecipeRef": {
         "type": "object",
         "required": [
@@ -2854,6 +3738,40 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "RecipeRun": {
+        "type": "object",
+        "required": [
+          "success",
+          "value",
+          "sql_or_path"
+        ],
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "series": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {},
+            "description": "Per-day points `{x, y}` when the recipe groups by day."
+          },
+          "sql_or_path": {
+            "type": "string",
+            "description": "The SQL or JSON path definition that produced the value."
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "value": {
+            "description": "The metric (number, or null when there is no data)."
           }
         }
       },
@@ -3151,6 +4069,163 @@
           }
         }
       },
+      "SourceSchema": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "kind",
+          "tables",
+          "notes"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TableSchema"
+            }
+          }
+        }
+      },
+      "SourceSchemaResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "columns",
+          "schema"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnSummary"
+            },
+            "description": "Every column with its type and statistics. No raw rows."
+          },
+          "schema": {
+            "$ref": "#/components/schemas/SourceSchema",
+            "description": "The same, per table, with row counts and what was sampled."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceTest": {
+        "type": "object",
+        "required": [
+          "success",
+          "ok",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "What happened, in a sentence."
+          },
+          "info": {
+            "description": "Kind-specific details: response shape (keys and types only), readable tables, row counts."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether the source answered and (for databases) the role is read-only."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceUpload": {
+        "type": "object",
+        "required": [
+          "success",
+          "rows",
+          "columns",
+          "filename"
+        ],
+        "properties": {
+          "columns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StoredRecipe": {
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "category",
+          "kind",
+          "definition",
+          "origin",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "definition": {},
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "description": "sql | jsonpath"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "description": "ai | user"
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Subjects": {
         "type": "object",
         "required": [
@@ -3191,6 +4266,53 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TableSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "sampled",
+          "columns"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnStats"
+            }
+          },
+          "name": {
+            "type": "string",
+            "description": "Table name, JSON path or \"events\"."
+          },
+          "row_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sampled": {
+            "type": "string",
+            "description": "What the statistics were computed over, e.g. \"all rows\" or \"first 10,000 rows\"."
+          }
+        }
+      },
+      "TopValue": {
+        "type": "object",
+        "required": [
+          "value",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "value": {
             "type": "string"
           }
         }
@@ -3368,6 +4490,14 @@
     {
       "name": "public api",
       "description": "For your servers and embeds: authenticate with a project API key"
+    },
+    {
+      "name": "sources",
+      "description": "Testing, uploading to, describing and profiling a project's data sources"
+    },
+    {
+      "name": "recipes",
+      "description": "Metric recipes over a project's sources"
     }
   ]
 }

@@ -14,6 +14,7 @@ mod ai;
 mod sql;
 mod reports;
 mod contract_data;
+mod connectors;
 pub(crate) mod openapi;
 mod projects;
 pub(crate) mod v1;
@@ -23,6 +24,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         web::scope("/api")
             .route("/openapi.json", web::get().to(openapi::serve))
             .configure(health::configure)
+            .configure(connectors::configure)
             .configure(auth::configure)
             .configure(admin::configure)
             .configure(contract::configure)
