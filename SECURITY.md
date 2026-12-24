@@ -39,6 +39,26 @@ We aim to reply within 3 working days.
 - **SSRF blocking** for REST and Postgres sources: https only; private, loopback, link-local and metadata addresses refused after DNS resolution; no redirects to them.
 - **Audit log** of sign-ins, linking, key creation, source changes and report publishing.
 
+## Quality gate results
+
+Re-run with `scripts/e2e_security.py` (CI runs it on every push, see `.github/workflows/ci.yml`), `cargo audit` and gitleaks.
+
+**24 December 2026**
+
+| Check | Result |
+|------|--------|
+| `scripts/e2e_security.py` (local, on main with W1's projects, sources and keys; AI replaced by a prompt-injected mock model) | 65 passed, 15 pending (SSRF `/test` route, recipes, proof reports and share links not merged yet) |
+| Cross-user isolation: dashboards, widgets, saved queries, contract queries, admin user activity | Pass. Another user's id answers 404 on GET, PUT, POST and DELETE. **Fixed in this run:** deleting another user's widget answered 200 (nothing was deleted, but the status was wrong). It now answers 404. |
+| CSRF: missing token, wrong token, foreign `Origin` with a valid token | All refused (403) |
+| SQL endpoint: INSERT, UPDATE, DELETE, DROP, CREATE, ATTACH, PRAGMA writable_schema, stacked statements, CTE + DELETE, VACUUM | All refused (400) |
+| AI told to drop tables, sign and email (mock model returns the injection) | The answer is returned as text only. Nothing runs. The tables are intact, and the injected SQL is refused when run. |
+| Security headers | nosniff, `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, Referrer-Policy present |
+| Projects, sources and API keys | Pass. Another user gets 404 on the project, its sources, keys, source deletion and key revocation. The key list never shows the token or its hash. Events are idempotent. An unknown key is 401. A publishable key can't hold or use a write scope (400/403). A revoked key stops working at once (401). |
+| SSRF, recipes, proof reports, share links | Pending at the time of this run. The checks are written and run automatically once the routes exist. Anything missing is reported as PENDING, never as a pass. Note: REST sources pointing at private addresses and plain `http://` are currently **accepted at creation**. The SSRF guard must refuse them when they are fetched (W2). |
+| `cargo audit --deny warnings` | 0 advisories (354 crates). RUSTSEC-2026-0543 ignored, as listed below. |
+| gitleaks 8.30.1, working tree | No leaks |
+| gitleaks, full history (172 commits) | 16 findings, all reviewed. 14 are not secrets: test-only `JWT_SECRET` values in `#[cfg(test)]` code, a public Stellar contract id in a test, and short placeholder tokens in curl examples in deleted 2025 docs (`QUICK_REFERENCE.md`, `PAYMENT_SYSTEM.md`). 2 are the **same Alchemy key** as accepted risk 1 below, in the deleted `ALCHEMY_BACKEND_INTEGRATION.md` (commit `85e03f30`, 1 Jan 2026), so it is in this repository's history too. Revoking it in Alchemy covers both. |
+
 ## Known and accepted
 
 These are written down here on purpose so nobody discovers them by surprise.
