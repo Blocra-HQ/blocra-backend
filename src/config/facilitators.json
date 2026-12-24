@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "updated": "2026-12-23",
+  "method": "A facilitator's signer accounts submit the settlement transaction; an x402 payment is a token transfer in such a transaction whose sender (from) is not the submitting account.",
+  "sources": [
+    "https://developers.stellar.org/docs/build/agentic-payments/x402",
+    "https://x402.org/facilitator/supported"
+  ],
+  "facilitators": [
+    {
+      "id": "x402-org-testnet",
+      "name": "x402.org facilitator (Coinbase)",
+      "operator": "Coinbase / x402 Foundation",
+      "network": "stellar:testnet",
+      "endpoint": "https://x402.org/facilitator",
+      "schemes": [
+        "exact"
+      ],
+      "signers": [
+        "GC6CSXBV4C6RL3HEDTW57KXYXSSXKAWKGYDEOSATXM3XNKXSR2VRYN3K",
+        "GC5OLUZ4WANPN6VT7YGTK2SRMZG762KOVKJXHWIO4K57UBASO2FMNRET"
+      ],
+      "evidence": [
+        {
+          "url": "https://x402.org/facilitator/supported",
+          "captured_at": "2026-12-23",
+          "note": "signers[\"stellar:*\"] and kinds with network stellar:testnet"
+        },
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under x402 Facilitators: Coinbase x402 Facilitator, Testnet with sponsored fees"
+        }
+      ]
+    },
+    {
+      "id": "rail402-testnet",
+      "name": "Rail402",
+      "operator": "Rail402 (community)",
+      "network": "stellar:testnet",
+      "endpoint": "https://testnet.rail402.dev",
+      "schemes": [
+        "exact",
+        "upto"
+      ],
+      "signers": [
+        "GDSB5RG7NZVRJMS7KWTPUWTXNVX7W4X5HMALNGASBCPWAUKHN3IESI24",
+        "GABX5XKY4THERERQLOMQDN7YFTAYG5I7B3ER6WB5XZOCRPG3MUCQJH6E",
+        "GDG3SVIBAKMDP26LJEMTB2BOHBO2WDZTH4J3LBDMFEQQTJGVOPJM6AZW",
+        "GDJISF5XEQKGVCM7QA2GFZTYSRJWAM6PIYRFJL7UDM6EHOS64QXPXTSJ",
+        "GD7NOYDJVXTD3YYBI6WC2NZ34HS62GYYVBKMRHRPWV6A2XSYTWGBSRMM",
+        "GADHCQIRV3X36NBZYZNKPJPWMOEFDTMRSSZ7W6TVYHFJCOCM7IN7RCJA",
+        "GDYPFH3O2GEUN2DK243D4JGA3X4NO2F42RVJR32H45VJV3I6QY3VW2IQ",
+        "GCR2XWOHC7JOJ6VQTST42GGVMFKH3Y74MYFKUSGO3OT3GKGYL4VHOZXC",
+        "GBR6HVVW5FYBAJAMOM7DKOWT33BCGPZJFEIL6DM2SA2A36WYCTCQBPBS",
+        "GC542Q4V3PWV2UGLW7JNZTKRRSBKCGG6LRX3VGKHXSRYUT3EY5QI6HL5",
+        "GDUPKBBYD3RC3Z4OV5JUMDJK3TUW3VCB7WJ7R7WQPQBV3XOF2LT67K6U",
+        "GBN6JD47HWWHLAVP3GQMDZEKEWMUUC6MZU5R25P4CLXTBMBGWHJ36ZKE",
+        "GBDC7DKSDCTGQVP7D54WOPHB5KYQ3T366QQF5UKEHGMVO7VAWLEJNTQB",
+        "GDS7PQX5TFRXV4XEXXST65RCREXJBXWKTAOTE6SERNTGYHVEAG4WWY6Y",
+        "GD6HPZE6YMM3DBSMPBAHQESXB6NUVLQD3TSXUXKZFIWJ5LQPBWF6A2TC",
+        "GDWCVTHADFB6P3MWEVWVZX4GRGTESWZXLWMFVG6IVSLEY77HFNE4RKGP",
+        "GBXROJWB3LN62Z3O55C36JMGC4ZN2DG5YLRPO67OOCQAFW4V6IXLRK2S",
+        "GDYJILKBZT3SEGECQRMKPWBEFJLLZRZMXL6U23BHVWGC5HTNNFNEJFCM",
+        "GBGO7DLKPKFI2GDSKZNRLHPWI4WXIJLE46JVMS2FRMZNRMTEQUCBEYJJ",
+        "GAR5CLAJQT3FQ2MOVUY45N2GL2I2SFIOLQSFBF3Y5XW7OIFNDYUT4JIA",
+        "GBPVDJYRKMY3MNKK2DLY5H6RQTFRLTUH5AEOVTECRXV7NJRSDE67KDUP",
+        "GDMDHIBZMRK23MBRYKXMGSOCSKR2FS4Y5HUVAVXLEYZ6LYMMNFRIL3BQ",
+        "GC7GHVTABNEVPRJQTJEYM5CHGN2PAWJRK4UC63DR54IL2442S773A4AW",
+        "GC5A6STFI77COTMZJ2WGAVJYRRVTW6MAV5BG6N7FWSQOG5ALXTAYP6S6",
+        "GBBVPTUI45YRMXPXPIJMX4LFD3RA562255AUZ2DUPO67VNCCUPF2JSIT",
+        "GDFICVPV4RQXZHGUR7NEVJHDOIUMSH5J7OAGBSHFKYO2B7IFR2MV5NBN"
+      ],
+      "evidence": [
+        {
+          "url": "https://testnet.rail402.dev/supported",
+          "captured_at": "2026-12-23",
+          "note": "signers[\"stellar:*\"] (plus the upto facilitatorAddress when listed)"
+        },
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under Community Facilitators: Rail402"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tolgayayci/rail402/main/README.md",
+          "captured_at": "2026-12-23",
+          "note": "README names the hosted facilitator at testnet.rail402.dev"
+        }
+      ]
+    },
+    {
+      "id": "rail402-mainnet",
+      "name": "Rail402",
+      "operator": "Rail402 (community)",
+      "network": "stellar:pubnet",
+      "endpoint": "https://mainnet.rail402.dev",
+      "schemes": [
+        "exact",
+        "upto"
+      ],
+      "signers": [
+        "GDNEMVVIZENA2WNMGIBPFUNMIKTLDLUFUXKEIG6DYZWHJVFDSWICCFJY",
+        "GDFMK6TN73MBZQDMTFCIQNSKZQI67UK25KSHWB5PHQBPQQFWOYKHCDPX",
+        "GD44GZFNUPCFXL3HRNKVXPFR3ASCT7CWNPY3OJILP25BCWUYYYUQ5PWY",
+        "GB4Q4CNTXRVWAMN6O5B4QPK2IMO3Z5DOXG4II43H6BUIPQFSMZS3AOJ4"
+      ],
+      "evidence": [
+        {
+          "url": "https://mainnet.rail402.dev/supported",
+          "captured_at": "2026-12-23",
+          "note": "signers[\"stellar:*\"] (plus the upto facilitatorAddress when listed)"
+        },
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under Community Facilitators: Rail402"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tolgayayci/rail402/main/README.md",
+          "captured_at": "2026-12-23",
+          "note": "README names the hosted facilitator at testnet.rail402.dev"
+        }
+      ]
+    },
+    {
+      "id": "vellar-testnet",
+      "name": "Vellar",
+      "operator": "Vellar (community)",
+      "network": "stellar:testnet",
+      "endpoint": "https://vellar-facilitator-testnet-production.up.railway.app",
+      "schemes": [
+        "exact",
+        "upto"
+      ],
+      "signers": [
+        "GDIP6TTXSRO7ZUGHFYWNPOGWBTA7ZO4GK34I7S6772YNIN7TYSRLRDMW",
+        "GDYEFH4IIUL5D5E2BXIPVGQFZAK7G25JYR5QGLKYQDLWF72FH7YJLPR4",
+        "GA7XMH5HKWBS35FCYLNHPDBBYXBJLDOUHLEJMB7KQ2AGDZD5NDXUFEQC",
+        "GADAQTT3QCS7WRN5XBQ37C3W2XHURDRFVWBNAJCP3EIQO46FK2Q3RPSC",
+        "GCXMYAMRALENMQNJJPIGY4E44OS5SGONG7VN7V7ZRBPTHYIF44C2DTAR",
+        "GDKU24JTSKS6UOLJ7SJRH3UBR47DMA3LOVCM2SQS5PPF5Z3AZ6WHFEZP"
+      ],
+      "evidence": [
+        {
+          "url": "https://vellar-facilitator-testnet-production.up.railway.app/supported",
+          "captured_at": "2026-12-23",
+          "note": "signers[\"stellar:*\"] (plus the upto facilitatorAddress when listed)"
+        },
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under Community Facilitators: Vellar"
+        },
+        {
+          "url": "https://docs.vellar.xyz/docs/facilitator.md",
+          "captured_at": "2026-12-23",
+          "note": "Deployments table: testnet and mainnet facilitator base URLs"
+        }
+      ]
+    },
+    {
+      "id": "vellar-mainnet",
+      "name": "Vellar",
+      "operator": "Vellar (community)",
+      "network": "stellar:pubnet",
+      "endpoint": "https://vellar-facilitator-production.up.railway.app",
+      "schemes": [
+        "exact"
+      ],
+      "signers": [
+        "GDEZOW5M5ODU5SMPXC2XQFAHLRQKK7SSYXDZKMAF7ZKPCAX6KFBTFQZS",
+        "GDAP7ZVV7B6YSATUMPBQKZPTS4GODE5ZR3BTBTBDNNBXMPGSOA2TLVUS",
+        "GAJFQEVBZCKKFBCCFFUMRHB45CB442JO27LNZ7KIQQMK6GKM7G5R5SOL",
+        "GAQDNEHYHTNCGJN5HBS7L7NVIV7LM6HIKXNFDAM7ZLLJFNLAT4QVJKAC",
+        "GCHPKEKCK7KPWNO2GYGFEGVP2WJQAAOYT6YGDBXHEVF4JCQJXMQTK6KT",
+        "GBB7PVDR642MJSALMD3PN4SAPZHUJP555XQMFJJNUH3AN33UQY7FVL3H"
+      ],
+      "evidence": [
+        {
+          "url": "https://vellar-facilitator-production.up.railway.app/supported",
+          "captured_at": "2026-12-23",
+          "note": "signers[\"stellar:*\"] (plus the upto facilitatorAddress when listed)"
+        },
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under Community Facilitators: Vellar"
+        },
+        {
+          "url": "https://docs.vellar.xyz/docs/facilitator.md",
+          "captured_at": "2026-12-23",
+          "note": "Deployments table: testnet and mainnet facilitator base URLs"
+        }
+      ]
+    },
+    {
+      "id": "openzeppelin-channels-testnet",
+      "name": "OpenZeppelin Relayer x402 plugin (Channels)",
+      "operator": "OpenZeppelin",
+      "network": "stellar:testnet",
+      "endpoint": "https://channels.openzeppelin.com/x402/testnet",
+      "schemes": [
+        "exact"
+      ],
+      "signers": [],
+      "signers_unknown": "The /supported endpoint needs an API key (HTTP 401 without one) and the docs do not publish the submitting accounts, so its payments cannot be attributed yet.",
+      "evidence": [
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under x402 Facilitators: Build on Stellar Relayer (with OpenZeppelin x402 Plugin), facilitator URLs"
+        },
+        {
+          "url": "https://github.com/OpenZeppelin/relayer-plugin-x402-facilitator",
+          "captured_at": "2026-12-23",
+          "note": "Plugin source: /verify, /settle, /supported under the Relayer plugin router"
+        }
+      ]
+    },
+    {
+      "id": "openzeppelin-channels-mainnet",
+      "name": "OpenZeppelin Relayer x402 plugin (Channels)",
+      "operator": "OpenZeppelin",
+      "network": "stellar:pubnet",
+      "endpoint": "https://channels.openzeppelin.com/x402",
+      "schemes": [
+        "exact"
+      ],
+      "signers": [],
+      "signers_unknown": "The /supported endpoint needs an API key (HTTP 401 without one) and the docs do not publish the submitting accounts, so its payments cannot be attributed yet.",
+      "evidence": [
+        {
+          "url": "https://developers.stellar.org/docs/build/agentic-payments/x402",
+          "captured_at": "2026-12-23",
+          "note": "Listed under x402 Facilitators: Build on Stellar Relayer (with OpenZeppelin x402 Plugin), facilitator URLs"
+        },
+        {
+          "url": "https://github.com/OpenZeppelin/relayer-plugin-x402-facilitator",
+          "captured_at": "2026-12-23",
+          "note": "Plugin source: /verify, /settle, /supported under the Relayer plugin router"
+        }
+      ]
+    }
+  ],
+  "mpp": {
+    "channel_wasm_hashes": [
+      {
+        "hash": "f9b7fdf860ce427097226f45f72b336763ca55d46c967076a94eb9682d8c484b",
+        "name": "one-way-channel (stellar-experimental/one-way-channel), as built for the @stellar/mpp channel demo",
+        "note": "A wasm hash identifies the code, not a network, so the same build deployed anywhere has this hash. Other builds of the same source have other hashes and are reported as possible channels until added here.",
+        "evidence": [
+          {
+            "url": "https://github.com/stellar/stellar-mpp-sdk/blob/main/demo/channel-e2e-output.txt",
+            "captured_at": "2026-12-23",
+            "note": "Demo output: WASM hash and channel contract CB2B347IE6N5C2EDV2SGUQ22KM6WFL6CWFMPFOTUYNUITVXUREOYPLAD on testnet"
+          },
+          {
+            "url": "https://developers.stellar.org/docs/build/agentic-payments/mpp",
+            "captured_at": "2026-12-23",
+            "note": "Session intent uses the one-way-channel contract"
+          },
+          {
+            "url": "https://stellar.expert/explorer/testnet/contract/CB2B347IE6N5C2EDV2SGUQ22KM6WFL6CWFMPFOTUYNUITVXUREOYPLAD",
+            "captured_at": "2026-12-23",
+            "note": "Checked: the contract's code fetched from testnet hashes (sha256) to this value"
+          }
+        ]
+      }
+    ],
+    "channel_events": [
+      "open",
+      "withdraw",
+      "close",
+      "refund"
+    ],
+    "charge_note": "MPP charge payments are plain token transfers with no facilitator; a relayed single transfer whose submitter is not a listed facilitator is reported as possible, never as confirmed.",
+    "sources": [
+      "https://developers.stellar.org/docs/build/agentic-payments/mpp",
+      "https://github.com/stellar-experimental/one-way-channel"
+    ]
+  }
+}
