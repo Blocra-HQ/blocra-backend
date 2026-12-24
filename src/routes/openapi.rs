@@ -20,6 +20,7 @@ use serde_json::Value;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use utoipa::{Modify, OpenApi, ToSchema};
 
+use super::proof_reports::Docs as ProofReportDocs;
 use super::{admin, agent_payments, auth, connectors, contract_data, dashboard, health, projects, reports, sql, v1};
 use crate::handlers::admin::{SignupSources, SourceCount};
 use crate::handlers::auth::{Identity, Me};
@@ -76,7 +77,7 @@ use crate::models::user::UserResponse;
         agent_payments::summary, agent_payments::daily, agent_payments::facilitators_list, agent_payments::payments, agent_payments::snapshots_list, agent_payments::publication,
     ),
     components(schemas(UserResponse, Identity, Me, SourceCount, SignupSources)),
-    modifiers(&SessionSecurity),
+    modifiers(&SessionSecurity, &ProofReportDocs),
     tags(
         (name = "health", description = "Liveness"),
         (name = "auth", description = "Sign-in state"),

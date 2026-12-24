@@ -56,6 +56,12 @@ impl Attestor {
 
     /// Signs a report: returns the envelope `{report_json, attestation}`.
     pub fn sign(&self, report: &Value) -> Option<Value> {
+        self.sign_as(report, METHOD_VERSION)
+    }
+
+    /// Signs a report produced by another method (e.g. Proof Reports,
+    /// `proof/1`); the report's own `method_version` must say the same.
+    pub fn sign_as(&self, report: &Value, method_version: &str) -> Option<Value> {
         let key = self.key.as_ref()?;
         let report_json = serde_json::to_string(report).ok()?;
         let signature = key.sign(report_json.as_bytes());
@@ -67,7 +73,7 @@ impl Attestor {
                 "signer": self.signer(),
                 "signature": hex(&signature.to_bytes()),
                 "payload_sha256": hex(&digest),
-                "method_version": METHOD_VERSION,
+                "method_version": method_version,
                 "signed_at": chrono::Utc::now().to_rfc3339(),
             }
         }))

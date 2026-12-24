@@ -13,6 +13,7 @@ mod contract_transactions;
 mod ai;
 mod sql;
 mod reports;
+mod proof_reports;
 mod contract_data;
 mod connectors;
 mod agent_payments;
@@ -39,6 +40,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .configure(projects::configure)
             .configure(v1::configure)
             .configure(agent_payments::configure)
+            .configure(proof_reports::configure)
             .configure(multichain_routes)
     );
 }

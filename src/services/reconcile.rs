@@ -19,11 +19,11 @@
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::errors::AppError;
-use crate::services::chart_grammar::{Axis, ChartKind, ChartSpec, Scale, Series};
+use crate::services::chart_grammar::{ChartSpec, StepType, ValueFormat, WaterfallChart, WaterfallStep};
 use crate::services::stellar::StellarService;
 
 /// A payment the project's backend recorded (an app event).
@@ -57,46 +57,48 @@ pub struct Settled {
     pub listed: bool,
 }
 
-/// One row of a drill-down list.
+/// One row of the drill-down list.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq)]
-pub struct Item {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub event_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+pub struct ReconRecord {
+    /// `matched`, `failed`, `missing` or `unrecorded`.
+    pub bucket: String,
+    /// The app event's id; null for unrecorded payments.
+    pub record_id: Option<String>,
     pub event_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub tx_hash: Option<String>,
     /// Explorer link for the transaction.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub tx_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub amount: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub asset: Option<String>,
-    /// Unix seconds.
-    pub at: i64,
-    /// `tx_hash`, `memo_amount` or `account_amount` for matched rows.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// RFC 3339, UTC.
+    pub occurred_at: Option<String>,
+    /// For matched rows: `tx_hash`, `memo_amount` or `account_amount`.
     pub matched_by: Option<String>,
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq)]
-pub struct Bucket {
+pub struct BucketSummary {
+    pub key: String,
+    pub label: String,
     pub count: usize,
-    /// Rows, at most [`MAX_ITEMS`]; `count` is the full number.
-    pub items: Vec<Item>,
+    /// Sum of amounts when every row is in one asset, e.g. `125.5 XLM`.
+    pub amount: Option<String>,
+    pub description: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq)]
 pub struct Reconciliation {
+    /// Recorded → failed → missing → unrecorded → settled.
+    pub waterfall: ChartSpec,
+    pub buckets: Vec<BucketSummary>,
+    /// Drill-down rows, at most [`MAX_ITEMS`] per bucket (`count` is the full number).
+    pub records: Vec<ReconRecord>,
+    pub match_rules: Vec<String>,
+    pub narrative: String,
     pub recorded: usize,
     pub settled: usize,
-    pub matched: Bucket,
-    pub failed: Bucket,
-    pub missing: Bucket,
-    pub unrecorded: Bucket,
     /// How matched records were matched: counts per method.
     pub matched_by: HashMap<String, usize>,
     /// Share of recorded payments that settled, %, or null with none recorded.
@@ -135,10 +137,31 @@ pub fn tx_url(network: &str, hash: &str) -> String {
     format!("https://stellar.expert/explorer/{net}/tx/{hash}")
 }
 
-fn bucket(mut items: Vec<Item>) -> Bucket {
-    let count = items.len();
-    items.truncate(MAX_ITEMS);
-    Bucket { count, items }
+fn iso(ts: i64) -> Option<String> {
+    chrono::DateTime::from_timestamp(ts, 0).map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+}
+
+/// The sum of a bucket's amounts, when they are all in one asset.
+fn bucket_amount(rows: &[ReconRecord]) -> Option<String> {
+    let assets: HashSet<String> = rows.iter().map(|r| norm_asset(r.asset.as_deref())).collect();
+    if rows.is_empty() || assets.len() != 1 {
+        return None;
+    }
+    let mut total = 0.0;
+    for r in rows {
+        total += r.amount.as_deref().and_then(norm_amount)?.parse::<f64>().ok()?;
+    }
+    let total = norm_amount(&format!("{total:.7}"))?;
+    Some(format!("{total} {}", assets.into_iter().next()?.split(':').next()?))
+}
+
+pub fn match_rules() -> Vec<String> {
+    vec![
+        "1. Same transaction hash.".into(),
+        "2. Same memo and amount, in the same asset.".into(),
+        "3. Same account and amount, in the same asset, within a day of the recorded time.".into(),
+        "A payment on the network matches one record at most.".into(),
+    ]
 }
 
 /// Puts every recorded and settled payment in its bucket.
@@ -153,18 +176,20 @@ pub fn reconcile(recorded: &[Recorded], settled: &[Settled], network: &str) -> R
     let mut missing = Vec::new();
     let mut methods: HashMap<String, usize> = HashMap::new();
 
-    let item = |r: &Recorded, s: Option<&Settled>, how: Option<&str>| {
+    let item = |bucket: &str, r: &Recorded, s: Option<&Settled>, how: Option<&str>| {
         let hash = s.map(|s| s.tx_hash.clone()).or_else(|| r.tx_hash.clone());
-        Item {
-            event_id: Some(r.event_id),
+        ReconRecord {
+            bucket: bucket.into(),
+            record_id: Some(r.event_id.to_string()),
             event_name: Some(r.name.clone()),
             tx_url: hash.as_deref().map(|h| tx_url(network, h)),
             tx_hash: hash,
             account: r.account.clone().or_else(|| s.and_then(|s| s.from.clone())),
             amount: r.amount.clone().or_else(|| s.and_then(|s| s.amount.clone())),
             asset: r.asset.clone().or_else(|| s.and_then(|s| s.asset.clone())),
-            at: r.at,
+            occurred_at: iso(r.at),
             matched_by: how.map(str::to_string),
+            note: None,
         }
     };
 
@@ -180,9 +205,11 @@ pub fn reconcile(recorded: &[Recorded], settled: &[Settled], network: &str) -> R
                 }
                 if ok {
                     *methods.entry("tx_hash".into()).or_default() += 1;
-                    matched.push(item(r, ix.first().map(|&i| &settled[i]), Some("tx_hash")));
+                    matched.push(item("matched", r, ix.first().map(|&i| &settled[i]), Some("tx_hash")));
                 } else {
-                    failed.push(item(r, ix.first().map(|&i| &settled[i]), None));
+                    let mut it = item("failed", r, ix.first().map(|&i| &settled[i]), None);
+                    it.note = Some("The transaction is on the ledger but failed".into());
+                    failed.push(it);
                 }
                 continue;
             }
@@ -212,70 +239,103 @@ pub fn reconcile(recorded: &[Recorded], settled: &[Settled], network: &str) -> R
             Some(((i, s), how)) => {
                 used.insert(i);
                 *methods.entry(how.into()).or_default() += 1;
-                matched.push(item(r, Some(s), Some(how)));
+                matched.push(item("matched", r, Some(s), Some(how)));
             }
-            None => missing.push(item(r, None, None)),
+            None => {
+                let mut it = item("missing", r, None, None);
+                it.note = Some(if r.tx_hash.is_some() { "No such transaction on the network" } else { "No matching payment found" }.into());
+                missing.push(it);
+            }
         }
     }
 
-    let unrecorded: Vec<Item> = settled
+    let unrecorded: Vec<ReconRecord> = settled
         .iter()
         .enumerate()
         .filter(|(i, s)| s.listed && s.successful && !used.contains(i))
-        .map(|(_, s)| Item {
-            event_id: None,
+        .map(|(_, s)| ReconRecord {
+            bucket: "unrecorded".into(),
+            record_id: None,
             event_name: None,
             tx_hash: Some(s.tx_hash.clone()),
             tx_url: Some(tx_url(network, &s.tx_hash)),
             account: s.from.clone(),
             amount: s.amount.clone(),
             asset: s.asset.clone(),
-            at: s.at,
+            occurred_at: iso(s.at),
             matched_by: None,
+            note: Some("Settled on-chain, never recorded by your backend".into()),
         })
         .collect();
 
-    let settled_total = matched.len() + unrecorded.len();
-    let settled_pct = (!recorded.is_empty()).then(|| (matched.len() as f64 / recorded.len() as f64 * 1000.0).round() / 10.0);
+    let (nm, nf, nmi, nu) = (matched.len(), failed.len(), missing.len(), unrecorded.len());
+    let settled_total = nm + nu;
+    let settled_pct = (!recorded.is_empty()).then(|| (nm as f64 / recorded.len() as f64 * 1000.0).round() / 10.0);
+    let summary = |key: &str, label: &str, rows: &[ReconRecord], description: &str| BucketSummary {
+        key: key.into(),
+        label: label.into(),
+        count: rows.len(),
+        amount: bucket_amount(rows),
+        description: description.into(),
+    };
+    let buckets = vec![
+        summary("matched", "Matched", &matched, "Recorded by your backend and settled on-chain"),
+        summary("failed", "Failed", &failed, "Recorded; the transaction failed on-chain"),
+        summary("missing", "Missing", &missing, "Recorded but never settled"),
+        summary("unrecorded", "Unrecorded", &unrecorded, "Settled to or from your accounts, never recorded"),
+    ];
+    let mut narrative = format!(
+        "Your backend recorded {} payment{}; {nm} settled on-chain{}.",
+        recorded.len(),
+        if recorded.len() == 1 { "" } else { "s" },
+        settled_pct.map(|p| format!(" ({p}%)")).unwrap_or_default()
+    );
+    if nf > 0 {
+        narrative.push_str(&format!(" {nf} failed on-chain."));
+    }
+    if nmi > 0 {
+        narrative.push_str(&format!(" {nmi} never settled."));
+    }
+    if nu > 0 {
+        narrative.push_str(&format!(" {nu} settled without a record."));
+    }
+    let records: Vec<ReconRecord> = [failed, missing, unrecorded, matched]
+        .into_iter()
+        .flat_map(|mut b| {
+            b.truncate(MAX_ITEMS);
+            b
+        })
+        .collect();
     Reconciliation {
+        waterfall: waterfall(recorded.len(), nf, nmi, nu, settled_total),
+        buckets,
+        records,
+        match_rules: match_rules(),
+        narrative,
         recorded: recorded.len(),
         settled: settled_total,
-        matched: bucket(matched),
-        failed: bucket(failed),
-        missing: bucket(missing),
-        unrecorded: bucket(unrecorded),
         matched_by: methods,
         settled_pct,
     }
 }
 
-impl Reconciliation {
-    /// Recorded → failed → missing → unrecorded → settled, as a waterfall.
-    pub fn waterfall(&self) -> ChartSpec {
-        let row = |k: &str, v: i64, step: &str| {
-            let mut m = Map::new();
-            m.insert("stage".into(), json!(k));
-            m.insert("payments".into(), json!(v));
-            m.insert("step".into(), json!(step));
-            m
-        };
-        ChartSpec {
-            kind: ChartKind::Waterfall,
-            title: "Recorded by your backend vs settled on-chain".into(),
-            subtitle: Some("Payments; failed and missing subtract, unrecorded adds".into()),
-            x: Axis { field: "stage".into(), label: "".into(), scale: Scale::Category, unit: None, min: None },
-            y: Axis { field: "payments".into(), label: "Payments".into(), scale: Scale::Linear, unit: Some("payments".into()), min: Some(0.0) },
-            series: vec![Series { field: "payments".into(), name: "Payments".into(), unit: Some("payments".into()) }],
-            data: vec![
-                row("Recorded", self.recorded as i64, "total"),
-                row("Failed", -(self.failed.count as i64), "delta"),
-                row("Missing", -(self.missing.count as i64), "delta"),
-                row("Unrecorded", self.unrecorded.count as i64, "delta"),
-                row("Settled", self.settled as i64, "total"),
-            ],
-            step_field: Some("step".into()),
-        }
-    }
+/// Recorded → failed → missing → unrecorded → settled, as a waterfall.
+fn waterfall(recorded: usize, failed: usize, missing: usize, unrecorded: usize, settled: usize) -> ChartSpec {
+    let step = |key: &str, label: &str, value: f64, kind: StepType| WaterfallStep { key: key.into(), label: label.into(), value, kind };
+    ChartSpec::Waterfall(WaterfallChart {
+        title: "Recorded by your backend vs settled on-chain".into(),
+        description: Some("Payments: failed and missing subtract, unrecorded adds".into()),
+        unit: Some("payments".into()),
+        format: Some(ValueFormat::Number),
+        note: Some("Recorded: app events with a transaction hash or amount. Settled: payments found on the network.".into()),
+        steps: vec![
+            step("recorded", "Recorded", recorded as f64, StepType::Total),
+            step("failed", "Failed", -(failed as f64), StepType::Delta),
+            step("missing", "Missing", -(missing as f64), StepType::Delta),
+            step("unrecorded", "Unrecorded", unrecorded as f64, StepType::Delta),
+            step("settled", "Settled", settled as f64, StepType::Total),
+        ],
+    })
 }
 
 fn unix(rfc3339: Option<&str>) -> i64 {
@@ -432,14 +492,22 @@ mod tests {
         }
     }
 
+    fn count(r: &Reconciliation, key: &str) -> usize {
+        r.buckets.iter().find(|b| b.key == key).unwrap().count
+    }
+
+    fn rows<'a>(r: &'a Reconciliation, key: &str) -> Vec<&'a ReconRecord> {
+        r.records.iter().filter(|x| x.bucket == key).collect()
+    }
+
     /// The fixture: one of each bucket and each matching method.
     fn fixture() -> Reconciliation {
         let recorded = vec![
-            rec(1, Some(H1), Some(GA), "10", None),       // matched by hash
-            rec(2, Some(H2), Some(GA), "5", None),        // tx failed on-chain
-            rec(3, Some(H3), Some(GB), "7", None),        // recorded, never settled
-            rec(4, None, None, "3.5", Some("order-42")),  // matched by memo + amount
-            rec(5, None, Some(GB), "2.0000000", None),    // matched by account + amount
+            rec(1, Some(H1), Some(GA), "10", None),      // matched by hash
+            rec(2, Some(H2), Some(GA), "5", None),       // tx failed on-chain
+            rec(3, Some(H3), Some(GB), "7", None),       // recorded, never settled
+            rec(4, None, None, "3.5", Some("order-42")), // matched by memo + amount
+            rec(5, None, Some(GB), "2.0000000", None),   // matched by account + amount
         ];
         let settled = vec![
             paid("p1", H1, GA, "10.0000000", None, true),
@@ -455,43 +523,48 @@ mod tests {
     fn buckets_on_the_fixture() {
         let r = fixture();
         assert_eq!((r.recorded, r.settled), (5, 4));
-        assert_eq!(r.matched.count, 3);
-        assert_eq!(r.failed.count, 1);
-        assert_eq!(r.failed.items[0].event_id, Some(2));
-        assert_eq!(r.missing.count, 1, "recorded, never settled");
-        assert_eq!(r.missing.items[0].tx_hash.as_deref(), Some(H3));
-        assert_eq!(r.unrecorded.count, 1, "settled, never recorded");
-        assert_eq!(r.unrecorded.items[0].tx_hash.as_deref(), Some(H4));
-        assert_eq!(r.unrecorded.items[0].tx_url.as_deref(), Some(&*format!("https://stellar.expert/explorer/testnet/tx/{H4}")));
+        assert_eq!(count(&r, "matched"), 3);
+        assert_eq!(count(&r, "failed"), 1);
+        assert_eq!(rows(&r, "failed")[0].record_id.as_deref(), Some("2"));
+        assert_eq!(count(&r, "missing"), 1, "recorded, never settled");
+        assert_eq!(rows(&r, "missing")[0].tx_hash.as_deref(), Some(H3));
+        assert_eq!(count(&r, "unrecorded"), 1, "settled, never recorded");
+        let u = rows(&r, "unrecorded")[0];
+        assert_eq!(u.tx_hash.as_deref(), Some(H4));
+        assert_eq!(u.tx_url.as_deref(), Some(&*format!("https://stellar.expert/explorer/testnet/tx/{H4}")));
+        assert_eq!(u.amount.as_deref(), Some("99"));
+        assert_eq!(r.buckets[0].amount.as_deref(), Some("15.5 XLM"), "matched: 10 + 3.5 + 2");
         assert_eq!(r.matched_by.get("tx_hash"), Some(&1));
         assert_eq!(r.matched_by.get("memo_amount"), Some(&1));
         assert_eq!(r.matched_by.get("account_amount"), Some(&1));
         assert_eq!(r.settled_pct, Some(60.0));
+        assert_eq!(rows(&r, "matched")[0].occurred_at.as_deref(), Some("1970-01-12T13:46:40Z"));
         // recorded - failed - missing + unrecorded = settled
-        assert_eq!(r.recorded - r.failed.count - r.missing.count + r.unrecorded.count, r.settled);
-        assert_eq!(validate(&r.waterfall()), Ok(()));
+        assert_eq!(r.recorded - count(&r, "failed") - count(&r, "missing") + count(&r, "unrecorded"), r.settled);
+        assert_eq!(validate(&r.waterfall), Ok(()));
+        assert!(r.narrative.contains("1 never settled"));
     }
 
     #[test]
     fn account_match_needs_same_amount_asset_and_day() {
         let recorded = vec![rec(1, None, Some(GA), "1", None)];
         let mut s = paid("p", "x", GA, "1.5", None, true);
-        assert_eq!(reconcile(&recorded, &[s.clone()], "testnet").missing.count, 1);
+        assert_eq!(count(&reconcile(&recorded, &[s.clone()], "testnet"), "missing"), 1);
         s.amount = Some("1".into());
         s.asset = Some("USDC:GISSUER".into());
-        assert_eq!(reconcile(&recorded, &[s.clone()], "testnet").missing.count, 1);
+        assert_eq!(count(&reconcile(&recorded, &[s.clone()], "testnet"), "missing"), 1);
         s.asset = None;
         s.at = 1_000_000 + 2 * 86_400;
-        assert_eq!(reconcile(&recorded, &[s.clone()], "testnet").missing.count, 1);
+        assert_eq!(count(&reconcile(&recorded, &[s.clone()], "testnet"), "missing"), 1);
         s.at = 1_000_000;
-        assert_eq!(reconcile(&recorded, &[s], "testnet").matched.count, 1);
+        assert_eq!(count(&reconcile(&recorded, &[s], "testnet"), "matched"), 1);
     }
 
     #[test]
     fn a_payment_matches_once() {
         let recorded = vec![rec(1, None, Some(GA), "1", None), rec(2, None, Some(GA), "1", None)];
         let r = reconcile(&recorded, &[paid("p", "x", GA, "1", None, true)], "testnet");
-        assert_eq!((r.matched.count, r.missing.count), (1, 1));
+        assert_eq!((count(&r, "matched"), count(&r, "missing")), (1, 1));
     }
 
     #[test]
@@ -499,7 +572,7 @@ mod tests {
         let mut s = paid("h", H1, GA, "1", None, true);
         s.listed = false;
         let r = reconcile(&[], &[s], "mainnet");
-        assert_eq!((r.unrecorded.count, r.settled, r.settled_pct), (0, 0, None));
+        assert_eq!((count(&r, "unrecorded"), r.settled, r.settled_pct), (0, 0, None));
     }
 
     #[test]
