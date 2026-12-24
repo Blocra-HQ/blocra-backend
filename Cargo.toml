@@ -16,7 +16,7 @@ actix-multipart = "0.7"
 tokio = { version = "1.42", features = ["full"] }
 
 # Database
-sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "migrate", "macros", "chrono", "uuid"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "postgres", "tls-native-tls", "migrate", "macros", "chrono", "uuid"] }
 # Same version sqlx links; used only for sqlite3_interrupt on slow queries.
 libsqlite3-sys = "0.39"
 
@@ -50,6 +50,7 @@ futures = "0.3"
 futures-util = "0.3"
 utoipa = "6"
 aes-gcm = "0.10"
+csv = "1"
 
 [features]
 default = []
