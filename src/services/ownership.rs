@@ -198,6 +198,39 @@ pub fn parse_repo(input: &str) -> Option<String> {
 /// Checks the linked GitHub account (by its numeric id, the OAuth subject)
 /// against the repo with the public API. Ok(method) when that account owns
 /// the repo or is a public member of the organisation that owns it.
+/// Checks a public GitHub repository can be read; returns its basic facts.
+pub async fn github_repo_info(repo: &str) -> Result<Value, AppError> {
+    let base = std::env::var("GITHUB_API_URL").unwrap_or_else(|_| "https://api.github.com".into());
+    github_repo_info_at(&base, repo).await
+}
+
+async fn github_repo_info_at(base: &str, repo: &str) -> Result<Value, AppError> {
+    let client = reqwest::Client::builder()
+        .user_agent("blocra-backend")
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let r = client
+        .get(format!("{base}/repos/{repo}"))
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    if r.status().as_u16() == 404 {
+        return Err(AppError::BadRequest(format!("{repo} is not a public GitHub repository")));
+    }
+    if !r.status().is_success() {
+        return Err(AppError::Internal(format!("GitHub answered {} for {repo}", r.status())));
+    }
+    let info: Value = r.json().await.map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(serde_json::json!({
+        "repo": info["full_name"],
+        "stars": info["stargazers_count"],
+        "pushed_at": info["pushed_at"],
+        "detail": format!("Public repository {}, last push {}", info["full_name"].as_str().unwrap_or(repo), info["pushed_at"].as_str().unwrap_or("unknown")),
+    }))
+}
+
 pub async fn github_access(repo: &str, github_user_id: &str) -> Result<String, AppError> {
     let client = reqwest::Client::builder()
         .user_agent("blocra-backend")
@@ -279,6 +312,35 @@ mod tests {
         assert_eq!(parse_repo("a"), None);
         assert_eq!(parse_repo("a/../b"), None);
         assert_eq!(parse_repo("a b/c"), None);
+    }
+
+
+    /// One-shot HTTP server that answers every request with `status` and `body`.
+    fn mock_github(status: u16, body: &'static str) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf);
+            let reason = if status == 200 { "OK" } else { "Not Found" };
+            let _ = write!(s, "HTTP/1.1 {status} {reason}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+        });
+        url
+    }
+
+    #[actix_rt::test]
+    async fn github_repo_info_reads_public_repo_and_rejects_missing() {
+        let ok = mock_github(200, r#"{"full_name":"a/b","stargazers_count":3,"pushed_at":"2026-12-25T10:00:00Z"}"#);
+        let v = github_repo_info_at(&ok, "a/b").await.unwrap();
+        assert_eq!(v["repo"], "a/b");
+        assert_eq!(v["detail"], "Public repository a/b, last push 2026-12-25T10:00:00Z");
+        let missing = mock_github(404, r#"{"message":"Not Found"}"#);
+        match github_repo_info_at(&missing, "a/c").await {
+            Err(AppError::BadRequest(m)) => assert!(m.contains("not a public GitHub repository")),
+            other => panic!("expected BadRequest, got {other:?}"),
+        }
     }
 
     #[actix_rt::test]

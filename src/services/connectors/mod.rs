@@ -387,6 +387,10 @@ pub async fn test(pool: &DbPool, source: &Source) -> Result<Value, AppError> {
             let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM app_events WHERE project_id = ?").bind(source.project_id).fetch_one(pool).await?;
             Ok(serde_json::json!({ "events": n, "detail": if n == 0 { "No events received yet. Send one with the SDK or POST /api/v1/events." } else { "Receiving events" } }))
         }
+        "github" => {
+            let repo = source.config["repo"].as_str().unwrap_or_default();
+            crate::services::ownership::github_repo_info(repo).await
+        }
         other => Err(AppError::BadRequest(format!("Testing a {other} source isn't supported here"))),
     }
 }
