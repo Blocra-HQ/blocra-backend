@@ -101,14 +101,12 @@ pub(crate) async fn ensure_data(db: &SqlitePool, postgres: Option<(String, u16, 
     .await?;
     // Payments land on this account; the report reads them from testnet Horizon.
     sqlx::query(
-        "INSERT INTO project_sources (project_id, kind, name, config, status, verified_at, verified_by, verify_method, created_at, updated_at)
-         VALUES (?, 'events', 'Store events and merchant account (DEMO, testnet)', ?, 'ok', ?, ?, 'demo seed (not a signed proof)', ?, ?)",
+        // Not marked verified: nobody signed an ownership proof for the seed.
+        "INSERT INTO project_sources (project_id, kind, name, config, status, created_at, updated_at)
+         VALUES (?, 'events', 'Store events and merchant account (DEMO, testnet)', ?, 'ok', ?, ?)",
     )
     .bind(pid)
     .bind(json!({ "receiving_account": fx.merchant, "network": "testnet", "demo": true }).to_string())
-    .bind(t0)
-    .bind(&fx.merchant)
-    .bind(t0)
     .bind(t0)
     .execute(&mut *tx)
     .await?;
@@ -231,6 +229,8 @@ mod tests {
         assert_eq!(n, 11);
         let cfg: String = sqlx::query_scalar("SELECT config FROM project_sources WHERE project_id = ? AND kind = 'events'").bind(p).fetch_one(&db).await.unwrap();
         assert!(cfg.contains("GBCMJJ2U3YICMOY2EHFTZZB2AY34CDCZTZX5JZN7Y6ZFJDPY7FJM7SZZ"));
+        let verified: Option<i64> = sqlx::query_scalar("SELECT verified_at FROM project_sources WHERE project_id = ? AND kind = 'events'").bind(p).fetch_one(&db).await.unwrap();
+        assert!(verified.is_none(), "the seed proves no ownership, so it claims none");
         // The same grouping the report uses: one recorded payment per order.
         let events: Vec<reconcile::AppEvent> = fixture()
             .events
