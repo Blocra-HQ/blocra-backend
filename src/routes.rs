@@ -13,7 +13,7 @@ mod contract_transactions;
 mod ai;
 mod sql;
 mod reports;
-mod proof_reports;
+pub(crate) mod proof_reports;
 mod contract_data;
 mod connectors;
 mod agent_payments;

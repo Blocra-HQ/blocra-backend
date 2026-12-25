@@ -29,4 +29,5 @@ pub mod snapshots;
 pub mod chart_grammar;
 pub mod reconcile;
 pub mod proof_report;
+pub mod demo_seed;
 pub mod email;

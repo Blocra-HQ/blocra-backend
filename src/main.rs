@@ -123,6 +123,10 @@ async fn main() -> std::io::Result<()> {
     } else {
         log::warn!("ANALYTICS_COLLECT=false; Stellar ledgers are not collected");
     }
+    // The one-command demo's DEMO Merchant project (off unless BLOCRA_DEMO_SEED=1).
+    if services::demo_seed::enabled() {
+        services::demo_seed::spawn(db_pool.clone(), analytics_store.clone());
+    }
     // Free Render instances sleep without visits; ping our own public URL.
     services::keep_alive::spawn();
 

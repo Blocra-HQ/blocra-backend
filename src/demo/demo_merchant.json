@@ -1,0 +1,205 @@
+{
+ "_about": "DEMO. The Demo Merchant's real Stellar testnet scenario run of 24 Dec 2026 (orders 1026-1031 plus one unrecorded payment, memo lost-767097, tx e98bd228a6c9b1f40a1afa7ea8938c74019463bcc9702b786d1956a8e4a93c4f), as the events its store sent to BlocRA. Payments are read live from testnet Horizon when the report is built.",
+ "merchant": "GBCMJJ2U3YICMOY2EHFTZZB2AY34CDCZTZX5JZN7Y6ZFJDPY7FJM7SZZ",
+ "network": "testnet",
+ "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+ "period": "2026-12",
+ "events": [
+  {
+   "name": "order_created",
+   "key": "order_created:1026",
+   "at": 1798107746,
+   "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+   "amount": "12",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+    "amount": "12",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1026,
+    "product": "mug",
+    "memo": "1026"
+   }
+  },
+  {
+   "name": "payment_settled",
+   "key": "payment_settled:1026:e9904dd32ba90f03cc1890e97c3acff0f0a49f07dee49df729e03e9a07ed4945",
+   "at": 1798107751,
+   "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+   "tx_hash": "e9904dd32ba90f03cc1890e97c3acff0f0a49f07dee49df729e03e9a07ed4945",
+   "amount": "12",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+    "txHash": "e9904dd32ba90f03cc1890e97c3acff0f0a49f07dee49df729e03e9a07ed4945",
+    "amount": "12",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1026,
+    "memo": "1026",
+    "ledger": 6416818,
+    "reason": null,
+    "expected_amount": "12"
+   }
+  },
+  {
+   "name": "order_created",
+   "key": "order_created:1027",
+   "at": 1798107756,
+   "account": "GBYIGYR5Q43ZAYXIXBW6DJHNWE3WVWKPVSPVH6Z4ZRV3UY2TRTDFZU4C",
+   "amount": "25",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GBYIGYR5Q43ZAYXIXBW6DJHNWE3WVWKPVSPVH6Z4ZRV3UY2TRTDFZU4C",
+    "amount": "25",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1027,
+    "product": "tee",
+    "memo": "1027"
+   }
+  },
+  {
+   "name": "payment_settled",
+   "key": "payment_settled:1027:998651f5fc34ccb616d3095c69620e96d6917812f0804701d9e36bc9a733242f",
+   "at": 1798107761,
+   "account": "GBYIGYR5Q43ZAYXIXBW6DJHNWE3WVWKPVSPVH6Z4ZRV3UY2TRTDFZU4C",
+   "tx_hash": "998651f5fc34ccb616d3095c69620e96d6917812f0804701d9e36bc9a733242f",
+   "amount": "25",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GBYIGYR5Q43ZAYXIXBW6DJHNWE3WVWKPVSPVH6Z4ZRV3UY2TRTDFZU4C",
+    "txHash": "998651f5fc34ccb616d3095c69620e96d6917812f0804701d9e36bc9a733242f",
+    "amount": "25",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1027,
+    "memo": "1027",
+    "ledger": 6416820,
+    "reason": null,
+    "expected_amount": "25"
+   }
+  },
+  {
+   "name": "order_created",
+   "key": "order_created:1028",
+   "at": 1798107761,
+   "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+   "amount": "3.5",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+    "amount": "3.5",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1028,
+    "product": "sticker",
+    "memo": "1028"
+   }
+  },
+  {
+   "name": "payment_settled",
+   "key": "payment_settled:1028:e7fe1bb1b7666d6121652e30d1e289ce5a423b808c4a8d03bc8108f6026b9107",
+   "at": 1798107766,
+   "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+   "tx_hash": "e7fe1bb1b7666d6121652e30d1e289ce5a423b808c4a8d03bc8108f6026b9107",
+   "amount": "3.5",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDY4CA3ZS3VO3VJFH4E4BQA6YHNQFKKKWUQ2ZKGR77X3RNJQSNDD2GT3",
+    "txHash": "e7fe1bb1b7666d6121652e30d1e289ce5a423b808c4a8d03bc8108f6026b9107",
+    "amount": "3.5",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1028,
+    "memo": "1028",
+    "ledger": 6416821,
+    "reason": null,
+    "expected_amount": "3.5"
+   }
+  },
+  {
+   "name": "order_created",
+   "key": "order_created:1029",
+   "at": 1798107764,
+   "account": "GDLIRGACD5LJDCORNHHS4AHXBNBPTDOUFCH64SGRCYTVKBLFN64LGQMR",
+   "amount": "25",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDLIRGACD5LJDCORNHHS4AHXBNBPTDOUFCH64SGRCYTVKBLFN64LGQMR",
+    "amount": "25",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1029,
+    "product": "tee",
+    "memo": "1029"
+   }
+  },
+  {
+   "name": "order_created",
+   "key": "order_created:1030",
+   "at": 1798107771,
+   "account": "GAFS75RNARANACLA6Q7U2KQTIYIC7OZJWAAFCE3HH43IW5EEIJKSTWCM",
+   "amount": "12",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GAFS75RNARANACLA6Q7U2KQTIYIC7OZJWAAFCE3HH43IW5EEIJKSTWCM",
+    "amount": "12",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1030,
+    "product": "mug",
+    "memo": "1030"
+   }
+  },
+  {
+   "name": "payment_failed",
+   "key": "payment_failed:1030:46d1f024bb02cdbb9bf5e793393db4507a91911350c905a49d9013b500c266b3",
+   "at": 1798107776,
+   "account": "GAFS75RNARANACLA6Q7U2KQTIYIC7OZJWAAFCE3HH43IW5EEIJKSTWCM",
+   "tx_hash": "46d1f024bb02cdbb9bf5e793393db4507a91911350c905a49d9013b500c266b3",
+   "amount": "12",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GAFS75RNARANACLA6Q7U2KQTIYIC7OZJWAAFCE3HH43IW5EEIJKSTWCM",
+    "txHash": "46d1f024bb02cdbb9bf5e793393db4507a91911350c905a49d9013b500c266b3",
+    "amount": "12",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1030,
+    "memo": "1030",
+    "ledger": 6416823,
+    "reason": "the payment failed on-chain (op_underfunded)",
+    "expected_amount": "12"
+   }
+  },
+  {
+   "name": "order_created",
+   "key": "order_created:1031",
+   "at": 1798107781,
+   "account": "GDLIRGACD5LJDCORNHHS4AHXBNBPTDOUFCH64SGRCYTVKBLFN64LGQMR",
+   "amount": "12",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDLIRGACD5LJDCORNHHS4AHXBNBPTDOUFCH64SGRCYTVKBLFN64LGQMR",
+    "amount": "12",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1031,
+    "product": "mug",
+    "memo": "1031"
+   }
+  },
+  {
+   "name": "payment_underpaid",
+   "key": "payment_underpaid:1031:e2dd63399a32e14076c7dd4bbdf687014a166c315690bed1662f2d45a663ffba",
+   "at": 1798107786,
+   "account": "GDLIRGACD5LJDCORNHHS4AHXBNBPTDOUFCH64SGRCYTVKBLFN64LGQMR",
+   "tx_hash": "e2dd63399a32e14076c7dd4bbdf687014a166c315690bed1662f2d45a663ffba",
+   "amount": "10",
+   "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+   "props": {
+    "account": "GDLIRGACD5LJDCORNHHS4AHXBNBPTDOUFCH64SGRCYTVKBLFN64LGQMR",
+    "txHash": "e2dd63399a32e14076c7dd4bbdf687014a166c315690bed1662f2d45a663ffba",
+    "amount": "10",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "order_id": 1031,
+    "memo": "1031",
+    "ledger": 6416825,
+    "reason": "underpaid: 10 of 12 USDC",
+    "expected_amount": "12"
+   }
+  }
+ ]
+}

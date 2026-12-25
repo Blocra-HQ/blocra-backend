@@ -191,12 +191,18 @@ impl StellarService {
             Ok("testnet") => "testnet",
             _ => "mainnet",
         };
+        let extra: Vec<String> = std::env::var("STELLAR_HORIZON_URL").ok().filter(|u| !u.trim().is_empty()).into_iter().collect();
+        Self::with_horizons(network, extra)
+    }
+
+    /// Public testnet Horizon, whatever STELLAR_NETWORK says (the demo
+    /// merchant's payments are on testnet while the collector reads mainnet).
+    pub fn testnet() -> Self {
+        Self::with_horizons("testnet", Vec::new())
+    }
+
+    fn with_horizons(network: &str, mut horizon_urls: Vec<String>) -> Self {
         let defaults = if network == "testnet" { TESTNET_HORIZON } else { MAINNET_HORIZON };
-        let mut horizon_urls: Vec<String> = std::env::var("STELLAR_HORIZON_URL")
-            .ok()
-            .filter(|u| !u.trim().is_empty())
-            .into_iter()
-            .collect();
         horizon_urls.extend(defaults.iter().map(|s| s.to_string()));
         Self {
             client: reqwest::Client::builder()

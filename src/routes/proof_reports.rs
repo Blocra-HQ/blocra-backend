@@ -154,7 +154,7 @@ pub(crate) async fn create(
     }
 }
 
-async fn store_report(pool: &DbPool, attestor: &Attestor, user: i64, report: &ProofReport) -> Result<i64, AppError> {
+pub(crate) async fn store_report(pool: &DbPool, attestor: &Attestor, user: i64, report: &ProofReport) -> Result<i64, AppError> {
     let value = serde_json::to_value(report).map_err(|e| AppError::Internal(e.to_string()))?;
     // Store exactly the signed bytes; unsigned reports use the same form.
     let (report_json, attestation) = match attestor.sign_as(&value, METHOD_VERSION) {
@@ -337,7 +337,7 @@ pub(crate) async fn share(
 }
 
 /// (share id, url, token, expires_at). The page for a link is `/r/{token}`.
-async fn create_share(pool: &DbPool, user: i64, id: i64, days: i64) -> Result<(i64, String, String, i64), AppError> {
+pub(crate) async fn create_share(pool: &DbPool, user: i64, id: i64, days: i64) -> Result<(i64, String, String, i64), AppError> {
     owned(pool, user, id).await?;
     let token = session::random_token();
     let t = now();
