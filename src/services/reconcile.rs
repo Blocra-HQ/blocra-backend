@@ -186,7 +186,7 @@ pub fn match_rules() -> Vec<String> {
         "2. Same memo, in the same asset, settled no earlier than a day before the record.".into(),
         "3. Same account and amount, in the same asset, within a day of the recorded time.".into(),
         "A payment on the network matches one record at most.".into(),
-        "A matched payment whose settled amount differs from the amount owed (expected_amount, or the order's amount) is underpaid / amount mismatch, not matched.".into(),
+        "A matched payment whose settled amount differs from the amount owed (expected_amount, or the order's amount) is underpaid, not matched.".into(),
     ]
 }
 
@@ -374,7 +374,7 @@ pub fn reconcile(recorded: &[Recorded], settled: &[Settled], network: &str, sinc
         let paid_s = paid.and_then(|p| norm_amount(&format!("{p:.7}")));
         match (paid, owed) {
             (Some(p), Some(o)) if (p - o).abs() >= 1e-7 => {
-                let mut it = item("mismatch", r, Some(first), paid_s.clone(), Some(how));
+                let mut it = item("underpaid", r, Some(first), paid_s.clone(), Some(how));
                 it.note = Some(format!(
                     "{} {} of {} owed",
                     if p < o { "Underpaid:" } else { "Overpaid:" },
@@ -435,7 +435,7 @@ pub fn reconcile(recorded: &[Recorded], settled: &[Settled], network: &str, sinc
         summary("matched", "Matched", &matched, "Recorded by your backend and settled on-chain in full"),
         summary("failed", "Failed", &failed, "Recorded; the transaction failed on-chain"),
         summary("missing", "Missing", &missing, "Recorded but never settled"),
-        summary("mismatch", "Underpaid / amount mismatch", &mismatch, "Settled, but not the amount owed"),
+        summary("underpaid", "Underpaid", &mismatch, "Settled, but not the amount owed"),
         summary("unrecorded", "Unrecorded", &unrecorded, "Received by your accounts, never recorded"),
     ];
     let mut narrative = format!(
@@ -491,7 +491,7 @@ fn waterfall(recorded: usize, failed: usize, missing: usize, mismatch: usize, un
             step("recorded", "Recorded", recorded as f64, StepType::Total),
             step("failed", "Failed", -(failed as f64), StepType::Delta),
             step("missing", "Missing", -(missing as f64), StepType::Delta),
-            step("mismatch", "Underpaid / mismatch", -(mismatch as f64), StepType::Delta),
+            step("underpaid", "Underpaid", -(mismatch as f64), StepType::Delta),
             step("unrecorded", "Unrecorded", unrecorded as f64, StepType::Delta),
             step("settled", "Settled in full", settled as f64, StepType::Total),
         ],
@@ -719,10 +719,15 @@ mod tests {
         assert_eq!(rows(&r, "failed")[0].order_id.as_deref(), Some("1030"));
         assert_eq!(count(&r, "missing"), 1);
         assert_eq!(rows(&r, "missing")[0].order_id.as_deref(), Some("1029"));
-        assert_eq!(count(&r, "mismatch"), 1);
-        let under = rows(&r, "mismatch")[0];
+        assert_eq!(count(&r, "underpaid"), 1);
+        let under = rows(&r, "underpaid")[0];
         assert_eq!((under.order_id.as_deref(), under.amount.as_deref(), under.settled_amount.as_deref()), (Some("1031"), Some("12.0000000"), Some("10")));
         assert!(under.note.as_deref().unwrap().starts_with("Underpaid"));
+        // The bucket and its labels say "underpaid", like the merchant's payment_underpaid event.
+        let b = r.buckets.iter().find(|b| b.key == "underpaid").unwrap();
+        assert_eq!(b.label, "Underpaid");
+        assert!(r.buckets.iter().all(|b| b.key != "mismatch"));
+        assert!(serde_json::to_string(&r.waterfall).unwrap().contains("\"Underpaid\""));
         assert_eq!(count(&r, "unrecorded"), 1);
         assert_eq!(rows(&r, "unrecorded")[0].tx_hash.as_deref(), Some(H6));
         assert_eq!(r.before_reporting, 1, "the earlier run is not unrecorded");

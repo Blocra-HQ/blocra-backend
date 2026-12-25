@@ -926,7 +926,7 @@ async fn funnel(
     let connected: Vec<String> = signups.iter().filter_map(|k| wallet_of.get(k).cloned()).collect::<HashSet<_>>().into_iter().collect();
     let mut transacted: HashSet<String> = HashSet::new();
     if let Some(r) = rec {
-        for it in r.records.iter().filter(|x| x.bucket == "matched" || x.bucket == "mismatch") {
+        for it in r.records.iter().filter(|x| x.bucket == "matched" || x.bucket == "underpaid") {
             if let Some(a) = &it.account {
                 transacted.insert(a.to_ascii_uppercase());
             }
@@ -1176,7 +1176,7 @@ pub fn methodology(notes: Vec<String>, testnet: bool) -> Methodology {
             "On-chain: every Stellar ledger BlocRA collects from Horizon, for the contracts and assets connected to the project. An account is active on a day when it signed or sent a call or payment for one of them.".into(),
             "App events: what the project's backend sent to BlocRA (SDK or API), by the time they occurred. An event with a transaction hash or amount is a recorded payment.".into(),
             "Recorded payments are counted per order: events sharing an order_id (or payment_id, invoice_id, or the order in the idempotency key), such as order_created then payment_settled, are one payment.".into(),
-            "Reconciliation matches each recorded payment to the network by transaction hash, then memo, then account and amount within a day; one transaction matches one record. A payment that settled for a different amount than owed (expected_amount, or the order amount) is underpaid / amount mismatch.".into(),
+            "Reconciliation matches each recorded payment to the network by transaction hash, then memo, then account and amount within a day; one transaction matches one record. A payment that settled for a different amount than owed (expected_amount, or the order amount) is underpaid.".into(),
             format!("The funnel follows users who signed up in the period ({}), connected a wallet ({}) and transacted on-chain, joined by user_id or account.", SIGNUP_EVENTS.join(", "), WALLET_EVENTS.join(", ")),
             "Retention groups accounts by the week (month, for periods over 92 days) they were first seen in all collected data.".into(),
             "Ecosystem rank compares active accounts with every contract or asset of the same kind active in the period.".into(),
