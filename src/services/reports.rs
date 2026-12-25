@@ -544,7 +544,65 @@ fn methodology(kind: &str) -> Vec<String> {
 }
 
 /// Most active subjects of a kind over the last `days` days, for pickers.
+/// How long a computed "most active" list is served before it is refreshed.
+const SUBJECTS_FRESH: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+/// Lists are computed at this size and trimmed per request, so `limit=12`
+/// and `limit=20` share one entry.
+const SUBJECTS_COMPUTED: i64 = 50;
+
+type SubjectsCache = std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, Vec<Value>)>>;
+
+fn subjects_cache() -> &'static SubjectsCache {
+    static CACHE: std::sync::OnceLock<SubjectsCache> = std::sync::OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+/// The most active contracts or assets in the period.
+///
+/// The grouping reads a week or more of activity, which takes long on a
+/// small server while the collector writes. "Most active this week" moves
+/// slowly, so the last result is served at once and refreshed in the
+/// background once it is older than five minutes; only the very first call
+/// for a period waits for the query.
 pub async fn top_subjects(store: &Analytics, kind: &str, period: &ReportPeriod, limit: i64) -> Result<Vec<Value>, AppError> {
+    let key = format!("{kind}|{period:?}");
+    let limit = limit.clamp(1, 100) as usize;
+    let cached = subjects_cache().lock().ok().and_then(|c| c.get(&key).cloned());
+    if let Some((at, list)) = cached {
+        if at.elapsed() > SUBJECTS_FRESH {
+            // Stamp it now so only one refresh runs at a time.
+            if let Ok(mut c) = subjects_cache().lock() {
+                c.insert(key.clone(), (std::time::Instant::now(), list.clone()));
+            }
+            let (store, kind, period) = (store.clone(), kind.to_string(), period.clone());
+            actix_rt::spawn(async move {
+                if let Ok(fresh) = compute_top_subjects(&store, &kind, &period, SUBJECTS_COMPUTED).await {
+                    if let Ok(mut c) = subjects_cache().lock() {
+                        c.insert(key, (std::time::Instant::now(), fresh));
+                    }
+                }
+            });
+        }
+        return Ok(list.into_iter().take(limit).collect());
+    }
+    let list = compute_top_subjects(store, kind, period, SUBJECTS_COMPUTED.max(limit as i64)).await?;
+    if let Ok(mut c) = subjects_cache().lock() {
+        c.insert(key, (std::time::Instant::now(), list.clone()));
+    }
+    Ok(list.into_iter().take(limit).collect())
+}
+
+/// Fills the cache for the lists the app opens with, so the first visitor
+/// after a restart doesn't wait.
+pub fn warm_top_subjects(store: Analytics) {
+    actix_rt::spawn(async move {
+        for kind in ["contract", "asset"] {
+            let _ = top_subjects(&store, kind, &ReportPeriod::LastDays(7), 20).await;
+        }
+    });
+}
+
+async fn compute_top_subjects(store: &Analytics, kind: &str, period: &ReportPeriod, limit: i64) -> Result<Vec<Value>, AppError> {
     let db = store.reader();
     let (_, last_day) = collected_span(db).await?;
     let (from, last, _, _) = resolve_period(period, &last_day)?;

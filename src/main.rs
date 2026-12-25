@@ -120,6 +120,7 @@ async fn main() -> std::io::Result<()> {
     if services::collector::enabled() {
         services::collector::spawn(analytics_store.clone(), services::stellar::StellarService::from_env());
         services::agent_payments::spawn(analytics_store.clone());
+        services::reports::warm_top_subjects(analytics_store.clone());
     } else {
         log::warn!("ANALYTICS_COLLECT=false; Stellar ledgers are not collected");
     }
