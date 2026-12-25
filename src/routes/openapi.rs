@@ -42,6 +42,7 @@ use crate::models::user::UserResponse;
         reports::subjects,
         reports::traction,
         reports::signing_key,
+        reports::email_pdf,
         contract_data::interface,
         contract_data::calls,
         contract_data::events,

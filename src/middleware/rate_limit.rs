@@ -80,7 +80,10 @@ pub enum Bucket {
 pub fn bucket_for(path: &str) -> Bucket {
     let auth_flow = path.starts_with("/api/auth/")
         && (path.ends_with("/start") || path.ends_with("/callback") || path.starts_with("/api/auth/wallet/"));
-    if auth_flow {
+    // Sending email is the costliest thing a visitor can trigger: keep it in
+    // the strict bucket with sign-in.
+    let sends_email = path.ends_with("/email") && (path.starts_with("/api/reports/") || path.starts_with("/api/proof-reports/"));
+    if auth_flow || sends_email {
         Bucket::Auth
     } else if path.starts_with("/api/ai/") || path == "/api/ai" {
         Bucket::Ai

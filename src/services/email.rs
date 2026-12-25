@@ -69,6 +69,12 @@ impl Mailer {
         Self { key: None, from: None, endpoint: String::new(), client: reqwest::Client::new() }
     }
 
+    /// A configured mailer that posts to `endpoint` (a local mock in tests).
+    #[cfg(test)]
+    pub fn for_test(endpoint: &str) -> Self {
+        Self { key: Some("test-key".into()), from: Some("BlocRA <reports@example.com>".into()), endpoint: endpoint.into(), client: reqwest::Client::new() }
+    }
+
     pub fn is_configured(&self) -> bool {
         self.key.is_some() && self.from.is_some()
     }

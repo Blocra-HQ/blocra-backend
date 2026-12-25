@@ -2845,6 +2845,75 @@
         }
       }
     },
+    "/api/reports/email": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Emails a report PDF you built on the Reports page. You must be signed in;\nreplies go to your address. The subject and text are fixed, so this can't\nbe used to send arbitrary mail.",
+        "operationId": "email_pdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailPdfBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`{success, sent_to, message_id}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid recipients or attachment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in to email a report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Email is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ]
+      }
+    },
     "/api/reports/subjects": {
       "get": {
         "tags": [
@@ -4364,6 +4433,37 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "EmailPdfBody": {
+        "type": "object",
+        "required": [
+          "to",
+          "pdf_base64"
+        ],
+        "properties": {
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "File name for the attachment, e.g. `blocra-stellar-cdl74rf5blyr-2026-12-25-7d.pdf`."
+          },
+          "pdf_base64": {
+            "type": "string",
+            "description": "The report PDF, base64 (a `data:application/pdf;base64,` prefix is allowed)."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The report title shown in the subject line, e.g. `Contract CDL74R…IGWA`."
+          },
+          "to": {
+            "type": "string",
+            "description": "One address, or several separated by commas (at most 3)."
           }
         }
       },
