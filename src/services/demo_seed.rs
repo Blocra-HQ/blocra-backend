@@ -108,6 +108,7 @@ pub(crate) async fn ensure_data(db: &SqlitePool, postgres: Option<(String, u16, 
     .bind(pid)
     .bind(json!({ "receiving_account": fx.merchant, "network": "testnet", "demo": true }).to_string())
     .bind(t0)
+    .bind(t0)
     .execute(&mut *tx)
     .await?;
     if let Some((host, port, database, user_name, password)) = postgres {
