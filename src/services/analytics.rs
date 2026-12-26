@@ -1017,7 +1017,9 @@ impl Analytics {
             "SELECT chain, COUNT(*), MIN(block_number), MAX(block_number), MIN(timestamp), MAX(timestamp)
              FROM blocks GROUP BY chain ORDER BY COUNT(*) DESC",
         )
-        .fetch_all(&self.rw)
+        // Read pool: under WAL it never waits for the collector's writes,
+        // which held the single writer and made /api/query/schema take ~30 s.
+        .fetch_all(&self.ro)
         .await?;
         Ok(rows
             .into_iter()
