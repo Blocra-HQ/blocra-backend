@@ -26,7 +26,7 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(15);
 #[cfg_attr(not(feature = "multichain"), allow(dead_code))]
 pub struct ChainInfo {
     pub name: String,
-    /// `evm`, `solana`, `cometbft`, `stellar` or `starknet`.
+    /// `evm`, `solana`, `cometbft` or `stellar`.
     #[serde(rename = "type")]
     pub kind: String,
     pub currency: String,
@@ -58,7 +58,7 @@ fn parse_enabled(var: Option<&str>, multichain: bool) -> Vec<String> {
         .unwrap_or("stellar")
         .split(',')
         .map(|c| c.trim().to_lowercase())
-        .filter(|c| !c.is_empty() && (c == "stellar" || c == "starknet" || registry().contains_key(c)))
+        .filter(|c| !c.is_empty() && (c == "stellar" || registry().contains_key(c)))
         .collect();
     list.dedup();
     if list.is_empty() {
@@ -197,11 +197,11 @@ mod tests {
     #[test]
     fn registry_parses_and_covers_every_type() {
         let reg = registry();
-        assert_eq!(reg.len(), 37);
+        assert_eq!(reg.len(), 36);
         for (id, c) in reg {
             assert!(!c.rpcs.is_empty(), "{id} has no RPCs");
             assert!(
-                ["evm", "solana", "cometbft", "stellar", "starknet"].contains(&c.kind.as_str()),
+                ["evm", "solana", "cometbft", "stellar"].contains(&c.kind.as_str()),
                 "{id} has unknown type {}",
                 c.kind
             );

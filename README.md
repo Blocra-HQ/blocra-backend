@@ -13,8 +13,8 @@ stores it, with its transactions, operations and decoded Soroban contract calls,
 database. On top of that the API serves the network dashboard and its history, read-only SQL for the
 Query Editor and Dashboard Builder, and **verifiable traction reports** for Soroban contracts and
 Stellar assets. It also handles Stellar wallet sign-in (SEP-53), accounts, saved queries and
-dashboards, and the AI analyst. Latest-block statistics for 36 other chains (Starknet, EVM networks,
-Solana, Cosmos) come from public RPCs.
+dashboards, and the AI analyst. Latest-block statistics for 35 other chains (EVM networks, Solana,
+Cosmos) come from public RPCs in multi-chain builds.
 
 Rust, Actix-web 4, SQLite through sqlx (migrations embedded at compile time).
 
@@ -38,7 +38,7 @@ Rust, Actix-web 4, SQLite through sqlx (migrations embedded at compile time).
 
 | Area | What it does |
 |------|--------------|
-| Network dashboard | Latest block statistics for 37 chains: Stellar (Horizon), Starknet, 31 EVM chains, Solana and three CometBFT chains (transactions, failures, fees, gas, senders, transaction types), with stored history |
+| Network dashboard | Latest block statistics for Stellar (Horizon), plus (multi-chain builds only) 31 EVM chains, Solana and three CometBFT chains (transactions, failures, fees, gas, senders, transaction types), with stored history |
 | Analytics store | Every Stellar ledger collected in the background (with its transactions, operations and contract events) plus every block a dashboard fetches, in a separate SQLite database |
 | Contract data | Any Soroban contract's interface read from its code (functions, argument names, events, types), its calls with named arguments, its events, token flows in and out, and users reached directly or through other contracts |
 | SQL | Read-only SQL over the analytics store for the Query Editor and Dashboard Builder |
@@ -84,15 +84,13 @@ All routes are under `/api`. "JWT" means `Authorization: Bearer <token>` from a 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/dashboards/stats?chain=stellar` | - | Latest Stellar ledger statistics (default chain) |
-| GET | `/api/dashboards/stats?chain=starknet` | - | Latest Starknet block statistics |
 | GET | `/api/dashboards/stats?chain=<id>` | - | Latest block statistics for any chain in the registry; unknown ids return `404` with the supported list, upstream failures `502` |
 | GET | `/api/dashboards/history?chain=<id>&limit=60` | - | Stored blocks for a chain, oldest first, each in the `/stats` shape (`limit` 1-500) |
 | GET | `/api/dashboards` | JWT | The user's saved query and dashboard counts |
 | GET | `/api/dashboards/analytics` | - | Platform totals: users, saved queries, dashboards |
 
 Stats are computed from real chain data only. Stellar reads the whole latest ledger by following
-Horizon's paging cursor; Starknet uses `starknet_getBlockWithReceipts` for actual fees and execution
-status.
+Horizon's paging cursor.
 
 Every other chain comes from the registry in `src/config/chains.json` (copied from
 [blocra-research](https://github.com/Blocra-HQ/blocra-research), embedded at build time). Each
@@ -293,7 +291,6 @@ Errors are JSON: `{"success": false, "message": "..."}`.
 |--------|----------|-----------|
 | Stellar Horizon | Every ledger with its transactions and operations (collector), asset holders and supply (reports) | `horizon.stellar.org`, `horizon.stellar.lobstr.co` (failover in that order), or `horizon-testnet.stellar.org` |
 | Stellar RPC | Contract events of every ledger (collector), contract instances and code (interfaces) | Registry endpoints in `src/config/chains.json` (failover), `RPC_URL_STELLAR` first |
-| Starknet JSON-RPC | Starknet dashboard: latest block with receipts | `starknet-rpc.publicnode.com`, `starknet.api.onfinality.io/public`, `api.zan.top/public/starknet-mainnet` |
 | EVM, Solana and CometBFT JSON-RPC | Latest block, receipts and execution results for registry chains | Public endpoints listed per chain in `src/config/chains.json` |
 | Alchemy (optional) | EVM transaction history | Your own key |
 | AI model (optional) | Chat, reports, SQL | Any OpenAI-compatible `/chat/completions` endpoint |
@@ -323,7 +320,6 @@ Copy `.env.example` to `.env` and edit it, or set the variables in your host's d
 | `CORS_ORIGIN` | `*` | no | Allowed browser origins, comma-separated, or `*` |
 | `STELLAR_NETWORK` | `mainnet` | no | `mainnet` or `testnet` |
 | `STELLAR_HORIZON_URL` | none | no | Horizon server tried before the built-in ones |
-| `STARKNET_RPC_URL` | none | no | Starknet RPC tried before the built-in ones |
 | `RPC_URL_<ID>` | none | no | RPC tried before the registry's endpoints for chain `<id>`, e.g. `RPC_URL_POLYGON` |
 | `ALCHEMY_API_KEY` | none | no | Enables `/api/contract/transactions` |
 | `AI_BASE_URL` | none | no | OpenAI-compatible base URL; enables `/api/ai/*` |
@@ -464,7 +460,6 @@ src/
     contract_spec.rs   contract interfaces from WASM (contractspecv0); naming calls and events
     soroban_auth.rs    who authorized a contract call (Soroban auth entries; relayer-aware users)
     chains.rs          chain registry and generic JSON-RPC client for the other chains
-    starknet.rs        Starknet JSON-RPC client (Starknet dashboard)
     ai.rs              OpenAI-compatible AI client (gpt-oss by default)
     alchemy.rs         Alchemy transfers API (optional)
   config/chains.json   chain registry (RPCs, currency, type) embedded at build time

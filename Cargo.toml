@@ -54,6 +54,6 @@ csv = "1"
 
 [features]
 default = []
-# Chains other than Stellar (Starknet, EVM, Solana, CometBFT) and the
+# Chains other than Stellar (EVM, Solana, CometBFT) and the
 # Alchemy transaction fetcher. Off by default: BlocRA ships Stellar-only.
 multichain = []

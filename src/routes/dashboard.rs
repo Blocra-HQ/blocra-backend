@@ -2,7 +2,7 @@ use actix_web::{web, HttpResponse, Responder, ResponseError};
 use crate::errors::AppError;
 use crate::{handlers::dashboard as dashboard_handler, db::DbPool, services::stellar::StellarService, services::chains, services::analytics::{self, Analytics}, services::collector};
 #[cfg(feature = "multichain")]
-use crate::{handlers::multichain, services::chains::ChainRpc, services::starknet::StarknetRpc};
+use crate::{handlers::multichain, services::chains::ChainRpc};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -34,7 +34,7 @@ const LIVE_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12
 pub fn configure(cfg: &mut web::ServiceConfig) {
     let scope = web::scope("/dashboards").app_data(web::Data::new(StellarService::from_env()));
     #[cfg(feature = "multichain")]
-    let scope = scope.app_data(web::Data::new(StarknetRpc::new())).app_data(web::Data::new(ChainRpc::new()));
+    let scope = scope.app_data(web::Data::new(ChainRpc::new()));
     cfg.service(
         scope
             .route("", web::get().to(get_dashboard_data))
@@ -98,13 +98,12 @@ async fn get_blockchain_stats(
         match chain_id {
             "stellar" => dashboard_handler::get_stellar_stats(&stellar).await,
             #[cfg(feature = "multichain")]
-            other => match (other, req.app_data::<web::Data<StarknetRpc>>(), req.app_data::<web::Data<ChainRpc>>()) {
-                ("starknet", Some(rpc), _) => multichain::get_blockchain_stats(rpc).await,
-                (_, _, Some(rpc)) => match chains::chain(other) {
+            other => match req.app_data::<web::Data<ChainRpc>>() {
+                Some(rpc) => match chains::chain(other) {
                     Some(chain) => multichain::get_chain_stats(rpc, other, chain).await,
                     None => Err(AppError::NotFound(format!("Chain {other} is not enabled"))),
                 },
-                _ => Err(AppError::NotFound(format!("Chain {other} is not enabled"))),
+                None => Err(AppError::NotFound(format!("Chain {other} is not enabled"))),
             },
             #[cfg(not(feature = "multichain"))]
             _ => Err(AppError::NotFound(String::new())),
