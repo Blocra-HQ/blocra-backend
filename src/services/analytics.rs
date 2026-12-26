@@ -435,7 +435,7 @@ impl Analytics {
         .execute(&rw)
         .await?;
         let ro_opts = rw_opts.read_only(true).create_if_missing(false).pragma("query_only", "ON");
-        let ro = SqlitePoolOptions::new().max_connections(4).connect_with(ro_opts).await?;
+        let ro = SqlitePoolOptions::new().max_connections(8).connect_with(ro_opts).await?;
         Ok(Self { rw, ro })
     }
 
@@ -693,10 +693,10 @@ impl Analytics {
 
     /// When collected Stellar data starts (unix seconds), the start of `all`.
     pub async fn data_start(&self) -> Result<Option<i64>, sqlx::Error> {
-        let first: Option<i64> = sqlx::query_scalar("SELECT MIN(first_ts) FROM collected_days").fetch_one(&self.rw).await?;
+        let first: Option<i64> = sqlx::query_scalar("SELECT MIN(first_ts) FROM collected_days").fetch_one(&self.ro).await?;
         match first {
             Some(t) => Ok(Some(t)),
-            None => sqlx::query_scalar("SELECT MIN(timestamp) FROM blocks WHERE chain = 'stellar'").fetch_one(&self.rw).await,
+            None => sqlx::query_scalar("SELECT MIN(timestamp) FROM blocks WHERE chain = 'stellar'").fetch_one(&self.ro).await,
         }
     }
 
@@ -705,7 +705,7 @@ impl Analytics {
         let row: Option<(String, i64)> =
             sqlx::query_as("SELECT interface, fetched_at FROM contract_interfaces WHERE contract = ?")
                 .bind(contract)
-                .fetch_optional(&self.rw)
+                .fetch_optional(&self.ro)
                 .await?;
         Ok(row.and_then(|(i, at)| serde_json::from_str(&i).ok().map(|v| (v, at))))
     }
@@ -750,7 +750,7 @@ impl Analytics {
             .bind(from)
             .bind(to)
             .bind(limit.clamp(1, 500))
-            .fetch_all(&self.rw)
+            .fetch_all(&self.ro)
             .await?;
         Ok(rows
             .into_iter()
@@ -778,7 +778,7 @@ impl Analytics {
         .bind(from)
         .bind(to)
         .bind(limit.clamp(1, 500))
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         Ok(rows
             .into_iter()
@@ -854,7 +854,7 @@ impl Analytics {
         .bind(contract)
         .bind(since)
         .bind(until)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let reach: Vec<(String, i64, i64, i64, i64)> = sqlx::query_as(
             "SELECT day, COUNT(*), SUM(direct_txs > 0), SUM(txs), SUM(direct_txs) FROM contract_reach_daily
@@ -863,7 +863,7 @@ impl Analytics {
         .bind(contract)
         .bind(since)
         .bind(until)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let totals: (i64, i64) = sqlx::query_as(
             "SELECT COUNT(DISTINCT account), COUNT(DISTINCT CASE WHEN direct_txs > 0 THEN account END)
@@ -872,7 +872,7 @@ impl Analytics {
         .bind(contract)
         .bind(since)
         .bind(until)
-        .fetch_one(&self.rw)
+        .fetch_one(&self.ro)
         .await?;
         let events: Vec<(String, String, i64)> = sqlx::query_as(
             "SELECT day, name, events FROM event_daily WHERE contract = ? AND day BETWEEN ? AND ? ORDER BY day, events DESC",
@@ -880,7 +880,7 @@ impl Analytics {
         .bind(contract)
         .bind(since)
         .bind(until)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let flows: Vec<(String, String, f64, f64, i64, i64)> = sqlx::query_as(
             "SELECT day, token, received, sent, transfers_in, transfers_out FROM token_flow_daily
@@ -889,13 +889,13 @@ impl Analytics {
         .bind(contract)
         .bind(since)
         .bind(until)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let coverage: (Option<i64>, Option<i64>) =
             sqlx::query_as("SELECT SUM(ledgers), SUM(event_ledgers) FROM collected_days WHERE day BETWEEN ? AND ?")
                 .bind(since)
                 .bind(until)
-                .fetch_one(&self.rw)
+                .fetch_one(&self.ro)
                 .await?;
         Ok(activity_json(
             json!({ "from": since, "to": until, "days": span.days }),
@@ -921,7 +921,7 @@ impl Analytics {
         .bind(contract)
         .bind(from)
         .bind(to)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         // Every (transaction, user) that touched the contract: a successful
         // direct call, an event it emitted, or tokens it received or sent.
@@ -944,7 +944,7 @@ impl Analytics {
         .bind(contract)
         .bind(from)
         .bind(to)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let totals: (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "{TOUCHED} SELECT COUNT(DISTINCT account), COUNT(DISTINCT CASE WHEN direct = 1 THEN account END) FROM per_tx"
@@ -952,7 +952,7 @@ impl Analytics {
         .bind(contract)
         .bind(from)
         .bind(to)
-        .fetch_one(&self.rw)
+        .fetch_one(&self.ro)
         .await?;
         let events: Vec<(i64, String, i64)> = sqlx::query_as(
             "SELECT timestamp - (timestamp % 3600) AS h, COALESCE(name, '(unnamed)'), COUNT(*) FROM events
@@ -961,7 +961,7 @@ impl Analytics {
         .bind(contract)
         .bind(from)
         .bind(to)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let flows: Vec<(i64, String, f64, f64, i64, i64)> = sqlx::query_as(
             "SELECT timestamp - (timestamp % 3600) AS h, token,
@@ -974,7 +974,7 @@ impl Analytics {
         .bind(contract)
         .bind(from)
         .bind(to)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         let coverage: (i64, i64) = sqlx::query_as(
             "SELECT COUNT(*), COALESCE(SUM(events_collected), 0) FROM blocks
@@ -982,7 +982,7 @@ impl Analytics {
         )
         .bind(from)
         .bind(to)
-        .fetch_one(&self.rw)
+        .fetch_one(&self.ro)
         .await?;
         Ok(activity_json(
             json!({ "from": iso(from), "to": iso(to), "hours": ((to - from) as f64 / 3600.0 * 10.0).round() / 10.0 }),
@@ -997,9 +997,10 @@ impl Analytics {
         ))
     }
 
-    /// The pool reports and other read-only internal queries use.
+    /// The pool reports and other read-only internal queries use. Under WAL
+    /// it never waits for the collector's writes on the single writer.
     pub fn reader(&self) -> &SqlitePool {
-        &self.rw
+        &self.ro
     }
 
     /// The read-write pool, for features that keep their own tables here.
@@ -1010,7 +1011,7 @@ impl Analytics {
     pub async fn latest_block(&self, chain: &str) -> Result<Option<i64>, sqlx::Error> {
         sqlx::query_scalar("SELECT MAX(block_number) FROM blocks WHERE chain = ?")
             .bind(chain)
-            .fetch_one(&self.rw)
+            .fetch_one(&self.ro)
             .await
     }
 
@@ -1020,7 +1021,7 @@ impl Analytics {
             "SELECT summary, collected_at FROM block_summaries WHERE chain = ? ORDER BY block_number DESC LIMIT 1",
         )
         .bind(chain)
-        .fetch_optional(&self.rw)
+        .fetch_optional(&self.ro)
         .await?;
         Ok(row.and_then(|(s, at)| serde_json::from_str(&s).ok().map(|v| (v, at))))
     }
@@ -1033,7 +1034,7 @@ impl Analytics {
         )
         .bind(chain)
         .bind(limit)
-        .fetch_all(&self.rw)
+        .fetch_all(&self.ro)
         .await?;
         Ok(rows.into_iter().filter_map(|(s,)| serde_json::from_str(&s).ok()).collect())
     }
