@@ -625,6 +625,11 @@ pub async fn build(
             collected.len(),
             days.len()
         ),
+        None if !has_chain && rec.is_some() => format!(
+            "No contract or asset is connected; recorded payments are checked live against {} Horizon.",
+            ctx.stellar.network
+        ),
+        None if !has_chain => "No contract or asset is connected, so this report has no ledger figures.".into(),
         None => "BlocRA holds no ledgers for this period; on-chain figures are empty.".into(),
     };
     let testnet = ctx.stellar.network == "testnet";
