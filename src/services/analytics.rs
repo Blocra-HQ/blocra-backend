@@ -803,7 +803,7 @@ impl Analytics {
             }
             Some("day") => false,
             Some(other) => return Err(AppError::BadRequest(format!("interval must be hour or day, not \"{other}\""))),
-            None => raw_ok && frame.seconds() <= 72 * 3600,
+            None => raw_ok && frame.seconds() <= 72 * 3600 && !self.too_busy_for_hourly(contract, frame).await?,
         };
         let mut out = if hourly { self.activity_hourly(contract, frame).await? } else { self.activity_daily(contract, frame).await? };
         out["contract"] = json!(contract);
@@ -815,6 +815,22 @@ impl Analytics {
         out["interval"] = json!(if hourly { "hour" } else { "day" });
         out["users_indirect_only"] = json!(out["users_reached"].as_i64().unwrap_or(0) - out["users_direct"].as_i64().unwrap_or(0));
         Ok(out)
+    }
+
+    /// Hourly figures are rebuilt from raw operations; for a very busy contract
+    /// that takes minutes on a small server. By default such contracts get the
+    /// pre-aggregated daily figures instead (interval=hour still forces hourly).
+    async fn too_busy_for_hourly(&self, contract: &str, frame: &TimeFrame) -> Result<bool, sqlx::Error> {
+        let span = frame.days();
+        let calls: Option<i64> = sqlx::query_scalar(
+            "SELECT SUM(calls) FROM activity_daily WHERE subject = ? AND kind = 'contract' AND day BETWEEN ? AND ?",
+        )
+        .bind(contract)
+        .bind(span.from.as_str())
+        .bind(span.to.as_str())
+        .fetch_one(&self.ro)
+        .await?;
+        Ok(calls.unwrap_or(0) > env_i64("ANALYTICS_HOURLY_MAX_CALLS", 50_000))
     }
 
     async fn activity_daily(&self, contract: &str, frame: &TimeFrame) -> Result<Value, sqlx::Error> {
@@ -1359,6 +1375,30 @@ mod tests {
         let dir = tempdir::TempDirGuard::new();
         let url = format!("sqlite:{}/a.db?mode=rwc", dir.0.display());
         (Analytics::open(&url).await.unwrap(), dir)
+    }
+
+    #[tokio::test]
+    async fn busy_contracts_default_to_daily_figures() {
+        let (a, _dir) = store().await;
+        let to = now();
+        let frame = TimeFrame { from: to - 86_400, to, label: "24h".into(), all_time: false };
+        let day = frame.days().to;
+        for (c, calls) in [("CQUIET", 10), ("CBUSY", 60_000)] {
+            sqlx::query(
+                "INSERT INTO activity_daily (subject, day, account, kind, calls, failed, volume, self_calls, relayed_calls)
+                 VALUES (?, ?, 'GA', 'contract', ?, 0, 0, 0, 0)",
+            )
+            .bind(c)
+            .bind(&day)
+            .bind(calls)
+            .execute(&a.rw)
+            .await
+            .unwrap();
+        }
+        let interval = |v: Value| v["interval"].as_str().unwrap().to_string();
+        assert_eq!(interval(a.contract_activity("CQUIET", &frame, None).await.unwrap()), "hour");
+        assert_eq!(interval(a.contract_activity("CBUSY", &frame, None).await.unwrap()), "day");
+        assert_eq!(interval(a.contract_activity("CBUSY", &frame, Some("hour")).await.unwrap()), "hour");
     }
 
     fn summary(chain: &str, block: i64, ts: i64, txs: i64) -> Value {
