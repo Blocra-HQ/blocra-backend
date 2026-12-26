@@ -423,6 +423,17 @@ impl Analytics {
         sqlx::raw_sql("CREATE INDEX IF NOT EXISTS operations_by_contract ON operations (contract)")
             .execute(&rw)
             .await?;
+        // "Last hour / last 24 h" filters (charts, templates, user SQL) are on
+        // timestamp; without these, every such query scanned the whole table
+        // and hit the 10 s limit on a small server.
+        sqlx::raw_sql(
+            "CREATE INDEX IF NOT EXISTS transactions_by_time ON transactions (chain, timestamp);
+             CREATE INDEX IF NOT EXISTS operations_by_time ON operations (chain, timestamp);
+             CREATE INDEX IF NOT EXISTS events_by_time ON events (chain, timestamp);
+             CREATE INDEX IF NOT EXISTS token_transfers_by_time ON token_transfers (chain, timestamp);",
+        )
+        .execute(&rw)
+        .await?;
         let ro_opts = rw_opts.read_only(true).create_if_missing(false).pragma("query_only", "ON");
         let ro = SqlitePoolOptions::new().max_connections(4).connect_with(ro_opts).await?;
         Ok(Self { rw, ro })
