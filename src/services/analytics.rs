@@ -423,6 +423,13 @@ impl Analytics {
         sqlx::raw_sql("CREATE INDEX IF NOT EXISTS operations_by_contract ON operations (contract)")
             .execute(&rw)
             .await?;
+        // A contract's recent calls are read newest first. Without the ledger
+        // in the index, a busy contract's whole day of calls was sorted before
+        // the first 500 came back, which took minutes on a small server.
+        // Events already have the same (contract, block_number) index.
+        sqlx::raw_sql("CREATE INDEX IF NOT EXISTS operations_by_contract_block ON operations (contract, block_number, id)")
+            .execute(&rw)
+            .await?;
         // "Last hour / last 24 h" filters (charts, templates, user SQL) are on
         // timestamp; without these, every such query scanned the whole table
         // and hit the 10 s limit on a small server.
