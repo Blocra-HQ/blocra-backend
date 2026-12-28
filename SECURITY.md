@@ -13,7 +13,7 @@ Please include:
 
 We aim to reply within 3 working days.
 
-## What is in place (Step 3)
+## What is in place
 
 | Area | Control |
 |------|---------|
@@ -32,11 +32,13 @@ We aim to reply within 3 working days.
 | Supply chain | Backend `cargo audit` with warnings denied. Frontend `npm ci --ignore-scripts` and `npm audit`. gitleaks on every push, pinned to a checksum-verified release. All GitHub Actions pinned to commit SHAs with read-only permissions. 33 unused npm packages and 7 unused crates removed. Backend advisories went from 29 to 0. |
 | Secrets | Only `.env.example` files with empty values are committed. Signing keys come from `stellar keys` identities or environment variables and are never logged. |
 
-## Planned (Steps 4–5)
+| Data-source credentials | Encrypted with **AES-256-GCM**, using a key from the environment and a fresh 96-bit nonce per secret. Never returned by the API. |
+| API keys | 256-bit random keys, shown once. The server stores only a peppered SHA-256 hash. Scoped to one project; they can expire and be revoked. |
+| SSRF | REST sources: https only. REST and Postgres sources: private, loopback, link-local and metadata addresses refused after DNS resolution, the request pinned to the checked address, redirects not followed, 10 s timeout. |
+| Reports | Ed25519 signature over the canonical report JSON; its sha256 is recorded in the report registry contract (testnet). Anyone can check a report on the Verify page, with the CLI or with the SDK. |
 
-- Data-source credentials encrypted with **AES-256-GCM**, using a key from the environment and a fresh nonce per secret.
-- **API keys** stored as hashes, shown once, scoped and revocable.
-- **SSRF blocking** for REST and Postgres sources: https only; private, loopback, link-local and metadata addresses refused after DNS resolution; no redirects to them.
+## Planned
+
 - **Audit log** of sign-ins, linking, key creation, source changes and report publishing.
 
 ## Quality gate results
