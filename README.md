@@ -8,8 +8,8 @@
 
 The API behind [BlocRA](https://github.com/Blocra-HQ), a blockchain analytics platform built for Stellar.
 
-At its core is a **Stellar data pipeline**: a collector reads every mainnet ledger from Horizon and
-stores it, with its transactions, operations and decoded Soroban contract calls, in an analytics
+At its core is a **Stellar data pipeline**: a collector reads mainnet ledgers from Horizon as they close and
+stores them, with its transactions, operations and decoded Soroban contract calls, in an analytics
 database. On top of that the API serves the network dashboard and its history, read-only SQL for the
 Query Editor and Dashboard Builder, and **verifiable traction reports** for Soroban contracts and
 Stellar assets. It also handles Stellar wallet sign-in (SEP-53), accounts, saved queries and
@@ -39,7 +39,7 @@ Rust, Actix-web 4, SQLite through sqlx (migrations embedded at compile time).
 | Area | What it does |
 |------|--------------|
 | Network dashboard | Latest block statistics for Stellar (Horizon), plus (multi-chain builds only) 31 EVM chains, Solana and three CometBFT chains (transactions, failures, fees, gas, senders, transaction types), with stored history |
-| Analytics store | Every Stellar ledger collected in the background (with its transactions, operations and contract events) plus every block a dashboard fetches, in a separate SQLite database |
+| Analytics store | Stellar ledgers collected in the background as they close (with its transactions, operations and contract events) plus every block a dashboard fetches, in a separate SQLite database |
 | Contract data | Any Soroban contract's interface read from its code (functions, argument names, events, types), its calls with named arguments, its events, token flows in and out, and users reached directly or through other contracts |
 | SQL | Read-only SQL over the analytics store for the Query Editor and Dashboard Builder |
 | Traction reports | 7- or 30-day reports on a Soroban contract or Stellar asset: active, new and returning accounts, failure rate, concentration and bot share, function breakdown, ecosystem rank, coverage and methodology |
@@ -107,8 +107,8 @@ The response shape is the same for every chain. A figure that cannot be read exa
 and `stats.partial` says why (for example `"receipts unavailable"`); nothing is estimated.
 
 Every block `/stats` fetches is stored, and a block stored less than 8 seconds ago is served from the
-store instead of the RPC. Stellar ledgers are all collected in the background (next section), so
-Stellar stats answer in milliseconds and its history has every ledger; other chains' history holds
+store instead of the RPC. Stellar ledgers are collected in the background (next section), so
+Stellar stats answer in milliseconds and its history holds every ledger collected (gaps are recorded); other chains' history holds
 the blocks that were fetched while someone had their dashboard open.
 
 ### Analytics store and SQL
@@ -416,8 +416,8 @@ work: free services sleep after 15 minutes (stopping the ledger collector) and h
 5. Set the website's `VITE_BACKEND_URL` to `https://<service>.onrender.com` (see blocra-frontend).
 6. Point the CLI at it: `blocra init --api https://<service>.onrender.com --subject <id>`.
 
-The collector backfills 30 ledgers on first start and then stores every ledger; 7- and 30-day
-reports become complete once the service has run that long.
+The collector backfills 30 ledgers on first start and then stores ledgers as they close (if it falls
+more than 120 behind it skips ahead and records the gap); 7- and 30-day reports cover more once the service has run that long.
 
 ### Render free plan
 
@@ -449,7 +449,7 @@ src/
   handlers/            request logic and dashboard summaries
   services/
     stellar.rs         Horizon client with failover and paging
-    collector.rs       background collection of every Stellar ledger
+    collector.rs       background collection of Stellar ledgers
     analytics.rs       analytics store (blocks, transactions, operations, daily activity) and read-only SQL
     reports.rs         traction reports for Soroban contracts and assets
     attestation.rs     Ed25519 signing of reports (BlocRA attestations)
