@@ -525,7 +525,7 @@ fn label(subject: &str, kind: &str) -> String {
 
 fn methodology(kind: &str) -> Vec<String> {
     let mut m = vec![
-        "Source: every Stellar ledger read from Horizon by BlocRA's collector and stored with its transactions and operations.".to_string(),
+        "Source: Stellar ledgers read from Horizon by BlocRA's collector as they close and stored with their transactions and operations; the coverage section says how many ledgers of the period were collected.".to_string(),
         "Days are UTC calendar days; the latest day may be partial.".to_string(),
     ];
     if kind == "contract" {
