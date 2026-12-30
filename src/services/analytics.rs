@@ -835,8 +835,9 @@ impl Analytics {
         Ok(out)
     }
 
-    /// Hourly figures are rebuilt from raw operations; for a very busy contract
-    /// that takes minutes on a small server. By default such contracts get the
+    /// Hourly figures are rebuilt from raw operations; for a busy contract
+    /// that takes minutes on a small server (about 130 s for 23,000 calls a
+    /// day on the hosted free plan). By default such contracts get the
     /// pre-aggregated daily figures instead (interval=hour still forces hourly).
     async fn too_busy_for_hourly(&self, contract: &str, frame: &TimeFrame) -> Result<bool, sqlx::Error> {
         let span = frame.days();
@@ -848,7 +849,7 @@ impl Analytics {
         .bind(span.to.as_str())
         .fetch_one(&self.ro)
         .await?;
-        Ok(calls.unwrap_or(0) > env_i64("ANALYTICS_HOURLY_MAX_CALLS", 50_000))
+        Ok(calls.unwrap_or(0) > env_i64("ANALYTICS_HOURLY_MAX_CALLS", 2_000))
     }
 
     async fn activity_daily(&self, contract: &str, frame: &TimeFrame) -> Result<Value, sqlx::Error> {
